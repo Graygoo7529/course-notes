@@ -1,0 +1,22 @@
+[project]
+name = "social-bot-coordination"
+version = "0.1.0"
+description = "视频号事件样本中的账号行为与重复共同发布分析"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pandas>=2.2,<3",
+    "openpyxl>=3.1,<4",
+    "scikit-learn>=1.5,<2",
+    "networkx>=3.3,<4",
+    "numpy>=2,<3",
+    "pyarrow>=17",
+    "matplotlib>=3.9,<4",
+    "Markdown>=3.7,<4",
+]
+
+[dependency-groups]
+dev = ["ty"]
+nli = ["onnxruntime>=1.20,<2", "tokenizers>=0.21,<1"]
+
+[tool.ty.src]
+include = ["coordination", "tests"]

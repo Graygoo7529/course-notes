@@ -20,6 +20,7 @@
 | [01_iphone18pro](opinion_analysis/01_iphone18pro/README.md) | 第 3 讲（数据收集与存储） | iPhone 18 Pro 国际媒体 GDELT 布尔检索与小样本案例核读 | [课程作业报告](opinion_analysis/01_iphone18pro/课程作业报告.md) |
 | [02_youtube_ev_sentiment](opinion_analysis/02_youtube_ev_sentiment/README.md) | 第 5–7 讲（主题与情感分析） | RoBERTa + BERTopic + BART-MNLI + DeBERTa ABSA 评论情感探索 | [技术路线](opinion_analysis/02_youtube_ev_sentiment/docs/技术路线.md) · [预处理说明](opinion_analysis/02_youtube_ev_sentiment/预处理说明.md) |
 | [03_nepal_mudslide_factcheck](opinion_analysis/03_nepal_mudslide_factcheck/README.md) | 第 10 讲（谣言传播） | 2026 年中尼边境泥石流灾害事实核查与信息真空双模网络实证 | [事实核查与舆论演化报告](opinion_analysis/03_nepal_mudslide_factcheck/report/事实核查与舆论演化报告.md) |
+| [04_social_bot_coordination](opinion_analysis/04_social_bot_coordination/README.md) | 第 11 讲（网络水军和识别） | 以跨日同文共发与单号批量重发筛选六个优先复核账号 | [实验说明与本地交付方式](opinion_analysis/04_social_bot_coordination/README.md#复现课程报告) |
 
 ## 机器学习（`machine_learning/`）
 

@@ -1,0 +1,11 @@
+seed = 42
+min_body_chars = 15
+min_posts = 10
+min_comparable = 5
+fallback_posts = 5
+fallback_comparable = 3
+min_cluster_accounts = 100
+windows_minutes = [60, 30]
+# 更大的事件仍保存完整参与表，但不展开 O(n²) 的账号对。
+max_projection_accounts = 200
+min_shared_templates = 2

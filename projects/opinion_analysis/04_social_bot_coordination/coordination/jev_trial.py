@@ -10,6 +10,7 @@ import re
 import pandas as pd
 
 from .audit import PROJECT
+from .credentials import credential
 from .pilot import LABELS, frozen_cases
 
 MODEL = "jev-1.14.0"
@@ -75,24 +76,6 @@ def ask(text: str, key: str) -> dict:
         raise ValueError("Jev 返回值不符合冻结的四选一协议")
     return {"model": MODEL, "choice": answer["choice"], "confidence": answer["confidence"],
             "probabilities": probs, "usage": reply["usage"]}
-
-
-def credential(path: Path) -> str:
-    # 读取本地配置，不导入进程环境、不执行 shell，也不把内容写入报错。
-    if not path.is_file():
-        raise ValueError("项目 .env 不存在；请在本机复制 .env.example 为 .env 并填写密钥")
-    keys = []
-    for line in path.read_text("utf-8-sig").splitlines():
-        name, sep, value = line.strip().partition("=")
-        if sep and name.strip() == "TYPESAFE_API_KEY":
-            value = value.strip()
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-                value = value[1:-1]
-            keys.append(value)
-    key = keys[0] if len(keys) == 1 else ""
-    if not key or not key.isascii() or not key.isprintable() or any(c.isspace() for c in key):
-        raise ValueError("请在本机项目 .env 中填写唯一的非空 TYPESAFE_API_KEY")
-    return key
 
 
 def main() -> None:

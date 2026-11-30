@@ -6,6 +6,24 @@
 
 **Git 与课程交付是两件事。** `report/` 和 `docs/` 仅保存在本地，不随 Git 分发。首轮画像、二轮核读及另行封存的 120 篇盲测见本机 `docs/`；盲测预测不用于本报告。交付流程不读 `.env`、不调用 Jev 或 NLI，也不需要模型文件。
 
+## 独立扩展：语义嵌入检索
+
+`report/Embedding-3对照实验.html` 是单独的本地附件，不覆盖已提交报告。以 8,027 种建图正文为同一检索库，对照字符 TF-IDF 与智谱 `embedding-3` 的 Top-20；核对已知正反例，等预算抽查 36 个查询的两路首选，最后仅按核读通过的固定代表重建 30/60 分钟事件。`reviews/embedding_pairs.csv` 是本轮助手核读台账，不是真实账号标签。
+
+实测：6 个已知变体找回固定代表的 Top-20 命中为字面 4/6、嵌入 3/6；36 个新查询各方法首选被判同稿的为 18/36、19/36。两路合计核读 60 个不同文案对，接受 28 对；合并后 60 分钟曾相遇的账号对从 690 增至 717，但核实的重复关系仍是原 22 对，优先候选不变。向量检索提供补充，不宜把高分直接当同稿。
+
+以下在项目目录执行，需要已生成的 `outputs/baseline/round1`、`outputs/review/round2-verified` 及 `outputs/model-figures/tables`。本地 `.env` 中的 `GLM_EMBEDDING` 仅用于获准的付费请求，不写入缓存和报告。
+
+```powershell
+uv sync --locked
+uv run python -m coordination.embedding           # 离线预检；缓存齐全时重新组装，不重复付费
+uv run python -m coordination.embedding --send    # 仅在许可全量外发建图正文时执行
+uv run python -m coordination.embedding_analysis  # 两种方法分块精确检索；写入方法与分数隐藏的核读清单
+uv run python -m coordination.embedding_effect    # 校验核读台账、重切事件、生成独立报告
+```
+
+只发送标准化正文，遮蔽明显联系方式、链接、提及等，不发送作者列、账号代号和时间；自由文本不保证完全匿名。批次按模型、维度和实际输入内容寻址，成功后原子缓存，失败可续跑。输入、向量、推荐、`graphs/` 四臂图及 Markdown 结果均在被忽略的 `outputs/embedding_experiment/`。重新在线获取的托管模型可能变化；核读清单不符时应重新核读，而不是沿用旧结论。个体孤立森林和“同一账号字面同文重发”规则不使用嵌入。
+
 ## 复现课程报告
 
 全新检出需另备原始工作簿；最后的排版还需要原本的 `report/课程作业报告.md` 和 `report/汇报提纲.md`（含核读校验标记的正文请在本地备份）。从本项目目录执行；如果前两轮已存在，直接运行最后一步并选一个**新**输出目录：

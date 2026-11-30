@@ -1,0 +1,6 @@
+{
+  "source_sha256": "a0db6c71ec3e082f606d2b6c49dfbf832b5a83269e249cd5ea2c39efe36fab43",
+  "corpus_sha256": "11bb87da6211bb42af6d3a154266acd41ab6ec410cc980d2f3bcd3931e9fa170",
+  "model": "embedding-3",
+  "dimensions": 1024
+}

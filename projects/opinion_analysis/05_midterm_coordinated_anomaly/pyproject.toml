@@ -1,0 +1,21 @@
+[project]
+name = "midterm-coordinated-anomaly"
+version = "0.1.0"
+description = "短视频突发舆论中的异常传播行为与多层协同传播网络检测（期中研究项目）"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2,<3",
+    "pandas>=2.2,<3",
+    "pyarrow>=17",
+    "openpyxl>=3.1,<4",
+    "scipy>=1.13,<2",
+    "scikit-learn>=1.5,<2",
+    "networkx>=3.3,<4",
+    "matplotlib>=3.9,<4",
+]
+
+[dependency-groups]
+dev = ["ty"]
+
+[tool.ty.src]
+include = ["midterm_cib", "tests"]

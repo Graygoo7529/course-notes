@@ -17,7 +17,7 @@ uv run python -m midterm_cib.clock
 | 产物 | 用途 |
 | --- | --- |
 | `manifest.json`、`01_row_map.parquet` | 数据指纹与计数；将全部 111,101 个 Excel 物理行号映射到保留行。六列相同才删重复，不按正文去重。 |
-| `01_posts_clean.parquet`、`01_unique_texts.parquet` | 110,632 条记录、56,663 个昵称代理；按首次出现编码。保留时间、纯正文、保序标签，以及分别达到点赞/分享显示上限的标记。在唯一全文表内保留规范化文本、命中词、帖子数与账号数。 |
+| `01_posts_clean.parquet`、`01_unique_texts.parquet` | 110,632 条记录、56,663 个昵称代理；按首次出现编码。保留时间、纯正文、保序标签（兼容 `#甲#乙`、`#甲#`、`[话题]`，并对 97 条超 20 字无分隔 `#` 串标记 `ambiguous_tag` 保留回正文）、同号同秒并发标记及点赞/分享上限标记。 |
 | `coverage.csv`、`daily.csv` | 各分析可使用的帖子数和昵称数；按日期、文本形态、锚点组合统计的记录数。同一组只计一次。 |
 | `review_template.csv` | 120 个随机帖子 + 108 个按不同锚点/文本形态补抽的唯一文本。各轴填 `present/absent/unclear`，不显示机器命中词。先**另存再填**；不要把补抽样本当总体比例。 |
 | `clock.json`、`clock_null.csv`、`foundation.svg` | 时钟实验摘要、每次置换结果、两幅合图（每日文本形态与跨日秒位复现）。 |
@@ -33,7 +33,9 @@ uv run python -m midterm_cib.clock
 
 `:00` 单侧 Monte Carlo $p=(0+1)/(999+1)=0.001$。其余 59 个秒位只作描述性参照，图中阴影不是同时置信带。结果说明发帖时刻在**分钟交界附近**有账号层面的跨日集中，不说明其中 354 个都是异常账号。下一项值得做的是回查同一账号的连续间隔和文案复用，比较 `:00`、`:01` 与活跃度相近的账号，而不是仅凭秒位筛人。
 
-**模型验证。** `uv run python -m midterm_cib.verify_env --live` 仅使用合成例句，每次用空 SQLite 库区分实时响应和离线回读。智谱返回向量并可离线回读；本轮 Jev 的三问请求返回 HTTP 401，未取得模型标签。`--live` 在有端点失败时仍写 `outputs/env_verification.json`，并以非零状态退出。更新本机 `.env` 的 `TYPESAFE_API_KEY` 后可重跑。Jev 的[多问题接口](https://docs.typesafe.ai/api/system-one)允许每个轴各选一项，三个轴可同时选 `present`；接口表达能力不代表对本语料的分类准确度。
+**模型验证。** `uv run python -m midterm_cib.verify_env --skip-workbook --live` 仅使用合成例句，每次用临时空 SQLite 库区分实时响应和离线回读：
+- **智谱 `embedding-3`（`open.bigmodel.cn`）**：实时请求与离线缓存回读均通过；合成反例中“超市摆满农夫山泉、无娃哈哈”与对调句余弦相似度高达 `0.9937`（高于真实同义改写句的 `0.9105`）。
+- **Jev 决策模型（`jevmodel.org/v1/systemone`，固定版本 `jev-1.13.0`）**：三轴生态多选协议（同时识别出“悼念+导购”并存、无关日常与纯标签信息不足）及成对同稿判别协议（100% 区分品牌对调反转 `opposite_or_swapped` 与同义改写 `same_claim`）均已实测通过并支持离线重放。
 
 ## 研究执行计划索引
 

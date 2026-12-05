@@ -42,13 +42,14 @@ def prepare(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame
         posts[col] = numeric.astype("int64")
     posts["likes_at_cap"] = posts["likes"].eq(DISPLAY_CAP)
     posts["shares_at_cap"] = posts["shares"].eq(DISPLAY_CAP)
+    posts["same_second_multi"] = kept.duplicated(["帐号昵称", "发表时间"], keep=False)
     posts["possible_snapshot"] = kept.duplicated(["帐号昵称", "发表时间", "简介", "视频时长(秒)"], keep=False)
     posts["description_missing"] = kept["简介"].isna() | kept["简介"].eq("")
     full = kept["简介"].fillna("").map(normalize)
     texts = pd.DataFrame.from_records([describe(t) for t in full.unique()])
     lookup = texts.set_index("full_text")
     posts["text_id"] = full.map(lookup["text_id"])
-    for field in ("text_mode", "body", "tag_seq"):
+    for field in ("text_mode", "body", "tag_seq", "ambiguous_tag"):
         posts[field] = full.map(lookup[field])
     hits = texts[[f"anchor_{a}" for a in AXES]].ne("")
     texts["anchor_pattern"] = [
@@ -89,7 +90,7 @@ def summarize(posts: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         "publication_time": pd.Series(True, index=posts.index),
         "readable_body": mode.isin(["short_slogan", "narrative"]),
         "narrative_body_10plus": mode.eq("narrative"),
-        "ordered_tags_3plus": posts["tag_seq"].str.len().ge(3),
+        "ordered_tags_3plus": posts["tag_seq"].str.len().ge(3) & ~posts["ambiguous_tag"],
         "positive_duration": posts["duration_s"].gt(0),
         "interactions_both_uncapped": ~(posts["likes_at_cap"] | posts["shares_at_cap"]),
         "account_5plus_posts": n.ge(5), "account_10plus_posts": n.ge(10),
@@ -119,7 +120,10 @@ def main() -> None:
     summary = {
         "schema": 1, "workbook_sha256": sha256_file(args.workbook), "sheet": DEFAULT_SHEET,
         "raw_rows": len(raw), "kept_rows": len(posts), "accounts": posts["account_id"].nunique(),
-        "normalized_texts_including_empty": len(texts), "possible_snapshot_rows": int(posts["possible_snapshot"].sum()),
+        "normalized_texts_including_empty": len(texts),
+        "same_second_multi_rows": int(posts["same_second_multi"].sum()),
+        "possible_snapshot_rows": int(posts["possible_snapshot"].sum()),
+        "ambiguous_tag_rows": int(posts["ambiguous_tag"].sum()),
         "description_missing": int(posts["description_missing"].sum()), "text_modes": posts["text_mode"].value_counts().to_dict(),
         "anchor_patterns": posts["anchor_pattern"].value_counts().to_dict(),
     }

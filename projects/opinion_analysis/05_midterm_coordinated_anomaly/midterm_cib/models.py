@@ -24,8 +24,8 @@ GLM_MODEL = "embedding-3"
 GLM_DIM = 1024
 GLM_PRICE_PER_MILLION_TOKENS = 0.5  # 人民币元 / 百万 tokens（目录参考价）
 
-JEV_HOST = "api.typesafe.ai"
-JEV_MODEL = "jev-1.14.0"
+JEV_HOST = "jevmodel.org"
+JEV_MODEL = "jev-1.13.0"
 
 # 冻结协议 1：跨账号相似文案的同稿/立场一致性四分类判别
 PAIRWISE_CLAIM_QUESTIONS: dict[str, dict[str, Any]] = {
@@ -164,6 +164,7 @@ class GLMEmbeddingClient:
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {api_key}",
+                    "User-Agent": "midterm-cib/0.1",
                 },
                 method="POST",
             )
@@ -319,6 +320,7 @@ class JevClient:
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {api_key}",
+                    "User-Agent": "midterm-cib/0.1",
                 },
                 method="POST",
             )

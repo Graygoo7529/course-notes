@@ -8,6 +8,7 @@ from importlib.metadata import version
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
@@ -23,6 +24,7 @@ from .config import (
 )
 from .credentials import check_credentials_status
 from .models import (
+    ECOLOGY_QUESTIONS,
     GLMEmbeddingClient,
     JevClient,
     PAIRWISE_CLAIM_QUESTIONS,
@@ -73,17 +75,17 @@ def audit_workbook(workbook_path: Path) -> dict[str, Any]:
     }
 
 
-def run_live_model_smoke() -> dict[str, Any]:
-    """用三条合成例句分别验证 GLM embedding-3、Jev 决策接口与本地 SQLite 缓存命中。"""
+def run_live_model_smoke(cache_dir: Path) -> dict[str, Any]:
+    """在本次专用的空缓存上测试真实调用，然后禁网重放。"""
     smoke: dict[str, Any] = {}
 
     try:
-        emb_client = GLMEmbeddingClient()
+        emb_client = GLMEmbeddingClient(cache_dir / "embedding.sqlite3")
         vecs, emb_stats_first = emb_client.encode(
             [SYNTHETIC_ANCHOR, SYNTHETIC_SWAPPED, SYNTHETIC_PARAPHRASE],
             allow_network=True,
         )
-        _, emb_stats_second = emb_client.encode(
+        replay_vecs, emb_stats_second = emb_client.encode(
             [SYNTHETIC_ANCHOR, SYNTHETIC_SWAPPED, SYNTHETIC_PARAPHRASE],
             allow_network=False,
         )
@@ -91,6 +93,7 @@ def run_live_model_smoke() -> dict[str, Any]:
             "status": "ok",
             "first_call": emb_stats_first,
             "offline_cache_verify": emb_stats_second,
+            "replay_equal": bool(np.array_equal(vecs, replay_vecs)),
             "cosine_anchor_vs_swapped_brand": round(float(np.dot(vecs[0], vecs[1])), 4),
             "cosine_anchor_vs_true_paraphrase": round(float(np.dot(vecs[0], vecs[2])), 4),
         }
@@ -98,7 +101,27 @@ def run_live_model_smoke() -> dict[str, Any]:
         smoke["glm_embedding3"] = {"status": "error", "detail": str(exc)}
 
     try:
-        jev_client = JevClient()
+        jev_client = JevClient(cache_dir / "jev.sqlite3")
+        ecology = [
+            "今天缅怀宗庆后先生，讲讲他当年的创业故事。本店纪念笔记本在购物车，点开领券下单。",
+            "周末去公园跑了五公里，沿河的柳树发芽了。",
+            "#今日话题",
+        ]
+        # 只在一个混合样例通过鉴权及协议校验后才请求其他对照。
+        mixed, net = jev_client.decide_many(ecology[:1], ECOLOGY_QUESTIONS)
+        controls, control_net = jev_client.decide_many(ecology[1:], ECOLOGY_QUESTIONS)
+        decisions = mixed + controls
+        replay, cached = jev_client.decide_many(ecology, ECOLOGY_QUESTIONS, allow_network=False)
+        choices = [{q: ans["choice"] for q, ans in res["answers"].items()} for res in decisions]
+        smoke["jev_ecology"] = {
+            "status": "ok", "mixed_call": net, "controls": control_net, "offline_cache_verify": cached,
+            "synthetic_choices": choices, "replay_equal": decisions == replay,
+        }
+    except Exception as exc:
+        smoke["jev_ecology"] = {"status": "error", "detail": str(exc)}
+        return smoke  # 生态协议未成功，本轮不继续消耗同一端点的请求
+
+    try:
         pair_states = [
             format_pair_state(SYNTHETIC_ANCHOR, SYNTHETIC_SWAPPED),
             format_pair_state(SYNTHETIC_ANCHOR, SYNTHETIC_PARAPHRASE),
@@ -143,12 +166,15 @@ def main() -> None:
     if not args.skip_workbook:
         report["workbook_audit"] = audit_workbook(args.workbook)
     if args.live:
-        report["live_model_smoke"] = run_live_model_smoke()
+        with TemporaryDirectory() as tmp:
+            report["live_model_smoke"] = run_live_model_smoke(Path(tmp))
 
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
     out_file = OUTPUTS_DIR / "env_verification.json"
     out_file.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    if args.live and any(r["status"] != "ok" for r in report["live_model_smoke"].values()):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

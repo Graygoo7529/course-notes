@@ -44,20 +44,22 @@ PAIRWISE_CLAIM_QUESTIONS: dict[str, dict[str, Any]] = {
     }
 }
 
-# 冻结协议 2：短视频样本传播生态四分层判别
-ECOLOGY_LAYER_QUESTIONS: dict[str, dict[str, Any]] = {
-    "layer": {
+# 每题内部三选一；三道题之间不互斥。「没看懂」不是第四种内容功能。
+ECOLOGY_QUESTIONS: dict[str, dict[str, Any]] = {
+    name: {
         "type": "choice",
-        "instructions": (
-            "仅依据给出的短视频文案与话题标签，判断该条内容在农夫山泉—娃哈哈舆论周期中的传播生态功能类别。"
-        ),
+        "instructions": f"仅依据给定简介，判断是否{function}。其他功能可以同时存在。不要推测视频画面或作者动机。",
         "criteria": {
-            "core_controversy": "直接讨论农夫山泉与娃哈哈品牌争议、人物评价对比、包装/水源质疑、商超货架对比或抵制/支持行动。",
-            "mourning_narrative": "围绕宗庆后逝世表达悼念、缅怀或回顾企业家生平故事，未直接卷入品牌对抗或抵制争议。",
-            "commercial_hijack": "包含商品规格、促销导购、直播引流或挂事件标签售卖其他商品的商业带货内容。",
-            "ambient_or_unclear": "与本次舆论无关的日常/其他话题，或文本极短、纯泛化口号无法确认具体功能。",
+            "present": f"文字明确{function}。",
+            "absent": "简介内容足以理解，但没有显示这项功能。",
+            "unclear": "只有泛标签、信息缺失、指代不清或含义模糊，无法判断。",
         },
     }
+    for name, function in {
+        "controversy": "讨论农夫山泉与娃哈哈风波中的具体争议、品牌对比或抵制行动",
+        "mourning": "悼念宗庆后或叙述其生平经历（仅以去世作为时间背景不算）",
+        "commerce": "招揽购买或导流交易，例如招呼读者领券、进入购物车下单",
+    }.items()
 }
 
 

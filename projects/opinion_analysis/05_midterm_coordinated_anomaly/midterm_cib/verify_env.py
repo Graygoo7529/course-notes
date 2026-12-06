@@ -27,7 +27,7 @@ from .models import (
     ECOLOGY_QUESTIONS,
     GLMEmbeddingClient,
     JevClient,
-    PAIRWISE_CLAIM_QUESTIONS,
+    PAIRWISE_SCRIPT_QUESTIONS,
     format_pair_state,
 )
 
@@ -45,7 +45,8 @@ LIBRARIES = (
 # 合成冒烟测试句（不读取、不外发任何真实工作簿内容，同时验证“高向量相似但立场反转”的判别能力）
 SYNTHETIC_ANCHOR = "某大型连锁超市整面饮料货架摆满农夫山泉，居然一瓶娃哈哈都看不到。"
 SYNTHETIC_SWAPPED = "某大型连锁超市整面饮料货架摆满娃哈哈，居然一瓶农夫山泉都看不到。"
-SYNTHETIC_PARAPHRASE = "逛大商超发现饮品区全是农夫山泉旗下产品，货架上完全没见到娃哈哈的身影。"
+SYNTHETIC_PARAPHRASE = "某大型连锁超市整排饮品货架放满农夫山泉，竟然连一瓶娃哈哈都见不到。"
+SYNTHETIC_INDEPENDENT = "近期多家线下商超渠道的饮品陈列引发讨论，不少消费者专门前往门店查看娃哈哈铺货情况。"
 
 
 def audit_workbook(workbook_path: Path) -> dict[str, Any]:
@@ -125,16 +126,17 @@ def run_live_model_smoke(cache_dir: Path) -> dict[str, Any]:
         pair_states = [
             format_pair_state(SYNTHETIC_ANCHOR, SYNTHETIC_SWAPPED),
             format_pair_state(SYNTHETIC_ANCHOR, SYNTHETIC_PARAPHRASE),
+            format_pair_state(SYNTHETIC_ANCHOR, SYNTHETIC_INDEPENDENT),
         ]
         decisions, jev_stats_first = jev_client.decide_many(
             pair_states,
-            PAIRWISE_CLAIM_QUESTIONS,
+            PAIRWISE_SCRIPT_QUESTIONS,
             allow_network=True,
-            max_workers=2,
+            max_workers=3,
         )
         _, jev_stats_second = jev_client.decide_many(
             pair_states,
-            PAIRWISE_CLAIM_QUESTIONS,
+            PAIRWISE_SCRIPT_QUESTIONS,
             allow_network=False,
         )
         smoke["jev_decision"] = {
@@ -142,7 +144,8 @@ def run_live_model_smoke(cache_dir: Path) -> dict[str, Any]:
             "first_call": jev_stats_first,
             "offline_cache_verify": jev_stats_second,
             "anchor_vs_swapped_result": decisions[0]["answers"]["relation"],
-            "anchor_vs_paraphrase_result": decisions[1]["answers"]["relation"],
+            "anchor_vs_script_variant_result": decisions[1]["answers"]["relation"],
+            "anchor_vs_independent_result": decisions[2]["answers"]["relation"],
         }
     except Exception as exc:  # noqa: BLE001
         smoke["jev_decision"] = {"status": "error", "detail": str(exc)}

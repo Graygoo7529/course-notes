@@ -27,22 +27,24 @@ GLM_PRICE_PER_MILLION_TOKENS = 0.5  # 人民币元 / 百万 tokens（目录参�
 JEV_HOST = "jevmodel.org"
 JEV_MODEL = "jev-1.13.0"
 
-# 冻结协议 1：跨账号相似文案的同稿/立场一致性四分类判别
-PAIRWISE_CLAIM_QUESTIONS: dict[str, dict[str, Any]] = {
+# 冻结协议 1：跨账号相似文案的同稿改写 vs 同事实独立表述 vs 方向反转四分类判别
+PAIRWISE_SCRIPT_QUESTIONS: dict[str, dict[str, Any]] = {
     "relation": {
         "type": "choice",
         "instructions": (
-            "比较给出的［文案甲］与［文案乙］，仅依据文本字面与语义，判断二者在农夫山泉与娃哈哈相关舆论中的主张关系。"
-            "重点核查主客体品牌是否对调、否定方向是否相反，不猜测作者身份与事实真伪。"
+            "比较给出的［文案甲］与［文案乙］，仅依据文本字面与结构，判断二者是否属于同源文稿的改写。"
+            "重点核查主客体品牌与否定方向是否一致，以及是否复用了可定位的独特措辞、细节槽位组合或叙述顺序；"
+            "仅谈论同一公开事件、通用口号或品牌名重合不足以判为同稿。不猜测作者身份与事实真伪。"
         ),
         "criteria": {
-            "same_claim": "核心事实陈述、针对对象与立场倾向一致，属于同一主张的改写、扩写或同义表达。",
-            "opposite_or_swapped": "句式或场景相似，但品牌主客体对调、否定词反转或核心立场截然相反（如将缺A有B改为缺B有A）。",
-            "same_topic_diff_claim": "虽处于同一舆论大话题下，但各自陈述不同的事件细节或独立观点，不构成同稿改写。",
-            "insufficient_info": "至少一方文本过短、指代缺失或语意含糊，不足以判断主张是否一致。",
+            "script_variant": "事实陈述、针对对象与方向一致，且明确复用了相同的句式骨架、独特措辞组合或叙述顺序，属同稿改写或扩写。",
+            "independent_same_fact": "虽围绕同一公开事实、新闻动态或通用口号且方向不冲突，但各自独立组织语言，缺乏同源文稿话术复用特征。",
+            "opposite_or_diff_fact": "陈述了不同的事实细节，或品牌主客体对调、否定词反转、立场方向相反（如将缺甲有乙改为缺乙有甲）。",
+            "insufficient_info": "至少一方文本过短、指代缺失或含义模糊，不足以作出上述判断。",
         },
     }
 }
+PAIRWISE_CLAIM_QUESTIONS = PAIRWISE_SCRIPT_QUESTIONS
 
 # 每题内部三选一；三道题之间不互斥。「没看懂」不是第四种内容功能。
 ECOLOGY_QUESTIONS: dict[str, dict[str, Any]] = {

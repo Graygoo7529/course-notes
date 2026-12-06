@@ -146,6 +146,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "scikit-learn" },
     { name = "scipy" },
+    { name = "threadpoolctl" },
 ]
 
 [package.dev-dependencies]
@@ -163,6 +164,7 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=17" },
     { name = "scikit-learn", specifier = ">=1.5,<2" },
     { name = "scipy", specifier = ">=1.13,<2" },
+    { name = "threadpoolctl", specifier = ">=3" },
 ]
 
 [package.metadata.requires-dev]

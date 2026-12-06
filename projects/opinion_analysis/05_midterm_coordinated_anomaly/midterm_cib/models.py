@@ -46,6 +46,18 @@ PAIRWISE_SCRIPT_QUESTIONS: dict[str, dict[str, Any]] = {
 }
 PAIRWISE_CLAIM_QUESTIONS = PAIRWISE_SCRIPT_QUESTIONS
 
+# 第二问只发给首问 opposite_or_diff_fact；另一个缓存键，不影响已有四分类。
+REVERSAL_QUESTIONS: dict[str, dict[str, Any]] = {
+    "reversal": {
+        "type": "choice",
+        "instructions": "逐项对照两篇文案的场景、对象、谓词及否定方向。两者是否在同一场景下做了方向相反的表述？只判断可定位的文字，不猜测动机。",
+        "criteria": {
+            "brand_or_stance_reversal": "场景和所述事情一致，但品牌角色、肯否或针对同一对象的立场明确反转。",
+            "different_detail": "不同的是地点、人物、数量、事件细节或话题；没有足够文字支持同场景方向反转。",
+        },
+    }
+}
+
 # 每题内部三选一；三道题之间不互斥。「没看懂」不是第四种内容功能。
 ECOLOGY_QUESTIONS: dict[str, dict[str, Any]] = {
     name: {

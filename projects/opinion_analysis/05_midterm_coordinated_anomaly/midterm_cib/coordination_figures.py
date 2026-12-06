@@ -17,7 +17,7 @@ from .config import SEED
 def figures(edges: pd.DataFrame, log: pd.DataFrame, members: pd.DataFrame, accounts: pd.DataFrame, out: Path):
     sig = edges.loc[edges.significant].copy()
     sig["weight"] = -np.log10(sig.q_main)
-    graph = nx.from_pandas_edgelist(sig,"u","v",["weight","distinct_texts","new_after_review"])
+    graph = nx.from_pandas_edgelist(sig,"u","v",["weight","distinct_texts"])
     comp = sorted(nx.connected_components(graph),key=lambda g:(-len(g),sorted(g)))
     groups, coords, node_info = {}, {}, []
     width = max(1,ceil(sqrt(len(comp))))
@@ -37,7 +37,9 @@ def figures(edges: pd.DataFrame, log: pd.DataFrame, members: pd.DataFrame, accou
                  ).to_csv(out/"03_nodes.csv",index=False)
     fig = Figure(figsize=(12,8),layout="constrained")
     ax = fig.subplots()
-    ax.set_title(f"60 min | BiCM q <= 0.01 | {len(graph)} accounts, {len(sig)} edges")
+    scope = str(edges.scope.iloc[0]) if len(edges) else ""
+    prefix = f"Jev model (cosine >= {scope.removeprefix('jev_cosine_')}) | " if scope.startswith("jev_cosine_") else ""
+    ax.set_title(f"{prefix}60 min | BiCM q <= 0.01 | {len(graph)} accounts, {len(sig)} edges")
     ax.axis("off")
     for color,style,subset in [("#52657b","solid",sig[sig.rewrite_events.eq(0) & sig.distinct_texts.ge(2)]),
                                ("#b55920","solid",sig[sig.rewrite_events.gt(0) & sig.distinct_texts.ge(2)]),
@@ -85,7 +87,7 @@ def figures(edges: pd.DataFrame, log: pd.DataFrame, members: pd.DataFrame, accou
     for a,g in chosen.groupby("account_id"):
         ax.scatter(g.lag_s,g.event_id.map(y),label=a)
     ax.set_yticks(list(y.values()), [f"{dt:%m-%d %H:%M}  #{eid}" for eid,dt in ordered.items()])
-    ax.set(title="Across events: order of first observed post",xlabel="Seconds after first selected member",
+    ax.set(title=prefix+"Across events: order of first observed post",xlabel="Seconds after first selected member",
            ylabel="Event (earliest selected member)")
     if selected:
         ax.legend()

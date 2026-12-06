@@ -1,4 +1,4 @@
-"""第 3 步：从原行独立重建字面或人工确认的文案事件图（离线）。"""
+"""第 3 步：从原行独立重建字面、Jev 对照或人工核读图（离线）。"""
 
 import argparse
 import json
@@ -12,7 +12,8 @@ from .bicm import evaluate
 from .coevents import partition, project
 from .config import OUTPUTS_DIR, SEED, sha256_file, sha256_json
 from .prepare import DEFAULT_OUT
-from .rewrites import OUT, approved_stars, narrative
+from .models import JEV_HOST, JEV_MODEL, PAIRWISE_SCRIPT_QUESTIONS, REVERSAL_QUESTIONS
+from .rewrites import MIN_COSINE, OUT, SCRIPT_PROB, approved_stars, jev_stars, narrative
 from .swap_null import swap_check
 
 
@@ -57,7 +58,8 @@ def compare_windows(edge_tables):
     return pd.DataFrame(summary)
 
 
-def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | None) -> dict:
+def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | None,
+        jev_cosine: float | None = None) -> dict:
     from .coordination_figures import figures
     posts = narrative(source)
     mapping = {}
@@ -65,8 +67,8 @@ def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | No
     baseline = None
     parent = output
     source_hash = sha256_file(source/"01_posts_clean.parquet")
-    if review:
-        mode = "reviewed"
+    provenance = {}
+    if review or jev_cosine is not None:
         meta = json.loads((parent/"rewrite_review.json").read_text("utf8"))
         if (meta["source_sha256"] != source_hash or meta["candidates_sha256"] != sha256_file(parent/"03_rewrite_candidates.parquet")
                 or meta["baseline_edges_sha256"] != sha256_file(parent/"03_validated_edges.parquet")
@@ -74,6 +76,28 @@ def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | No
             raise ValueError("底表、字面图或候选核读台账版本不一致")
         baseline = pd.read_parquet(parent/"03_validated_edges.parquet")
         candidates = pd.read_parquet(parent/"03_rewrite_candidates.parquet")
+    if jev_cosine is not None:
+        if review or jev_cosine not in (MIN_COSINE, .99):
+            raise ValueError("Jev 两档自动对照不可混用人工判断")
+        recall = json.loads((parent/"rewrite_recall.json").read_text("utf8"))
+        if (meta["model"] != JEV_MODEL or meta["questions_sha256"] != sha256_json(PAIRWISE_SCRIPT_QUESTIONS)
+                or meta.get("reversal_questions_sha256") != sha256_json(REVERSAL_QUESTIONS)
+                or meta["recall_sha256"] != sha256_file(parent/"rewrite_recall.parquet")
+                or meta["recall_sha256"] != recall["recall_sha256"] or recall["source_sha256"] != source_hash
+                or recall["cosine"] != MIN_COSINE or len(candidates) != recall["candidates"]
+                or meta["pending"] or meta["reversal_pending"] or meta["stop_reason"]):
+            raise ValueError("Jev 协议、召回版本或两次判别完整性不满足发布条件")
+        mode = f"jev_cosine_{jev_cosine:.2f}"
+        mapping = jev_stars(posts,candidates,jev_cosine)
+        output = parent/"jev_merged"
+        if jev_cosine == .99:
+            output = output/"cosine_099"
+        provenance = dict(model=JEV_MODEL, host=JEV_HOST, cosine=jev_cosine, min_script_prob=SCRIPT_PROB,
+                          candidates_sha256=meta["candidates_sha256"], recall_sha256=meta["recall_sha256"],
+                          baseline_edges_sha256=meta["baseline_edges_sha256"],
+                          candidates=int(candidates.cosine.ge(jev_cosine).sum()))
+    elif review:
+        mode = "reviewed"
         reviews = pd.read_csv(review, dtype=str, keep_default_na=False)
         mapping = approved_stars(posts,candidates,reviews)
         audit = candidates.merge(reviews,on="pair_id",validate="one_to_one")
@@ -92,10 +116,11 @@ def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | No
         edges["p_full"], edges["q_full"], full_fit = evaluate(inc, edges, True)
         edges["significant"] = edges.q_main.le(.01)
         edges["pass_full_activity_bicm"] = edges.q_full.le(.01)
-        edges["new_after_review"] = False
+        gained = "new_after_jev" if jev_cosine is not None else "new_after_review"
+        edges[gained] = False
         if baseline is not None:
             old = baseline[baseline.window_min.eq(w)&baseline.significant]
-            edges["new_after_review"] = edges.significant & ~pd.MultiIndex.from_frame(edges[["u","v"]]).isin(
+            edges[gained] = edges.significant & ~pd.MultiIndex.from_frame(edges[["u","v"]]).isin(
                 pd.MultiIndex.from_frame(old[["u","v"]]))
         fits[w] = dict(main=main_fit,full=full_fit,hot_event_min_size=hot_cut)
         swaps[w] = swap_check(events,common,edges.loc[edges.significant],draws,SEED)
@@ -110,10 +135,15 @@ def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | No
     all_edges.to_parquet(output/"03_validated_edges.parquet",index=False)
     if baseline is not None:
         keys = ["window_min","u","v"]
-        changes = baseline[keys+["distinct_texts","significant"]].merge(
-            all_edges[keys+["distinct_texts","significant"]],on=keys,how="outer",suffixes=("_literal","_reviewed"))
+        cols = keys+["co_events","distinct_texts","significant","q_main","pass_full_activity_bicm"]
+        suffix = "_jev" if jev_cosine is not None else "_reviewed"
+        changes = baseline[cols].merge(all_edges[cols],on=keys,how="outer",suffixes=("_literal",suffix))
         changes.to_parquet(output/"03_edge_comparison.parquet",index=False)
-        write_json(output/"03_approved_mapping.json",mapping)
+        write_json(output/("03_jev_mapping.json" if jev_cosine is not None else "03_approved_mapping.json"),mapping)
+    if jev_cosine is not None:
+        candidates.loc[candidates.cosine.ge(jev_cosine) & candidates.model_label.eq("opposite_or_diff_fact")].to_parquet(
+            output/"03_opposite_or_diff_fact.parquet", index=False)
+    elif review:
         pd.crosstab(audit.loc[audit.audit_sample,"decision"],audit.loc[audit.audit_sample,"model_label"]).to_csv(
             output/"03_blind_audit.csv")
         opposite.to_parquet(output/"03_opposite_or_diff_fact.parquet",index=False)
@@ -126,9 +156,32 @@ def run(source: Path, output: Path, anomaly: Path, draws: int, review: Path | No
                    bodies=posts.body_id.nunique(), mapped=len(mapping),fits=fits,
                    source_sha256=source_hash,
                    anomaly_sha256=sha256_file(anomaly/"02_account_anomalies.parquet"),
-                   review_sha256=sha256_file(review) if review else None)
+                   review_sha256=sha256_file(review) if review else None, **provenance)
     write_json(output/"manifest.json",summary)
     return summary
+
+
+def run_jev(source: Path, parent: Path, anomaly: Path, draws: int) -> pd.DataFrame:
+    """两档分别切事件、拟合与校正；比较的是具体无向昵称对，而非只减总边数。"""
+    literal = pd.read_parquet(parent/"03_validated_edges.parquet")
+    results = []
+    for cosine, path in [(MIN_COSINE, parent/"jev_merged"), (.99, parent/"jev_merged/cosine_099")]:
+        manifest = run(source,parent,anomaly,draws,None,jev_cosine=cosine)
+        merged = pd.read_parquet(path/"03_validated_edges.parquet")
+        for w in (60,30):
+            for kind in ("all","cross_text","single_text_loop"):
+                def pairs(table):
+                    selected = table[table.window_min.eq(w) & table.significant]
+                    if kind != "all":
+                        selected = selected[selected.repeat_kind.eq(kind)]
+                    return set(zip(selected.u,selected.v))
+                old, new = pairs(literal), pairs(merged)
+                results.append(dict(cosine=cosine, mapped=manifest["mapped"], window_min=w, kind=kind,
+                                    literal=len(old), jev=len(new), retained=len(old & new),
+                                    gained=len(new-old), lost=len(old-new)))
+    comparison = pd.DataFrame(results)
+    comparison.to_csv(parent/"jev_merged/03_cosine_comparison.csv",index=False)
+    return comparison
 
 
 def main() -> None:
@@ -137,9 +190,14 @@ def main() -> None:
     parser.add_argument("--anomaly-dir",type=Path,default=OUTPUTS_DIR/"anomaly")
     parser.add_argument("--output",type=Path,default=OUT)
     parser.add_argument("--draws",type=int,default=199)
-    parser.add_argument("--review",type=Path,help="人工核读 CSV；归并重算写入独立 reviewed 子目录")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--review",type=Path,help="人工核读 CSV；归并重算写入独立 reviewed 子目录")
+    modes.add_argument("--merge-mode",choices=["jev"],help="使用完整双问账本，离线重算两档模型对照")
     args = parser.parse_args()
-    print(json.dumps(run(args.input_dir,args.output,args.anomaly_dir,args.draws,args.review),indent=2))
+    if args.merge_mode == "jev":
+        print(run_jev(args.input_dir,args.output,args.anomaly_dir,args.draws).to_string(index=False))
+    else:
+        print(json.dumps(run(args.input_dir,args.output,args.anomaly_dir,args.draws,args.review),indent=2))
 
 
 if __name__=="__main__":

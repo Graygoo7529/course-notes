@@ -131,7 +131,7 @@ def render_fig1_corpus_and_clock(foundation_dir: Path, fig_dir: Path) -> list[Pa
         ax1.grid(axis="y", color="#e2e8f0", linewidth=0.6, alpha=0.7)
         ax1.set_ylabel(t("日发帖记录数", "Daily retained posts"))
         ax1.set_title(
-            t("A  19 天样本可观测文本形态构成（去重后共 110,632 条记录）", "A  Daily post volume by observable text mode (110,632 retained records)")
+            t("A  19 天检索观察窗口的文本形态分布（去重后共 110,632 条记录）", "A  Daily post volume by observable text mode (110,632 retained records)")
         )
         ax1.legend(loc="upper left", ncol=2, framealpha=0.92)
 
@@ -147,7 +147,7 @@ def render_fig1_corpus_and_clock(foundation_dir: Path, fig_dir: Path) -> list[Pa
             high,
             color="#cfe2ee",
             alpha=0.85,
-            label=t("日期×小时分层置换逐秒 95% 区间（999 次）", "95% pointwise stratified permutation interval (999 draws)"),
+            label=t("日期×小时分层置换逐秒 95% 区间（999 次，非同时带）", "95% pointwise stratified permutation interval (999 draws)"),
         )
         ax2.plot(x, mean_vals, color=C_BLUE, linewidth=1.3, label=t("分层置换均值", "Stratified permutation mean"))
         ax2.plot(x, obs_vals, "o-", color=C_TERRA, markersize=3.5, linewidth=1.15, label=t("实测跨日复现昵称数", "Observed cross-day recurrent accounts"))
@@ -488,7 +488,7 @@ def render_fig4_coordination_network(coord_dir: Path, anomaly_dir: Path, fig_dir
             color, marker = palette[idx % len(palette)]
             g = witness.loc[witness["account_id"].eq(uid)]
             med = float(g["lag_s"].median())
-            role_note = t("每次首发 0s", "First 0s") if med == 0.0 else t(f"中位 +{med:.0f}s", f"Median +{med:.0f}s")
+            role_note = t("每次首发 0s", "First 0s") if med == 0.0 else t(f"中位 +{med:g}s", f"Median +{med:g}s")
             ax_lag.scatter(
                 g["lag_s"],
                 g["event_id"].map(y_map),
@@ -509,8 +509,8 @@ def render_fig4_coordination_network(coord_dir: Path, anomaly_dir: Path, fig_dir
         ax_lag.set_ylabel(t("跨日代表稿共同事件（按首发时刻排序）", "Representative-script co-events (chronological)"))
         ax_lag.set_title(
             t(
-                f"B  核心三人组跨 4 天、{len(ordered)} 种代表稿发帖顺位（100% 同序）",
-                f"B  Order preservation across {len(ordered)} distinct scripts over 4 days",
+                f"B  三个昵称跨 4 天、{len(ordered)} 种代表稿的发布顺序（{len(ordered)} 次同序）",
+                f"B  Order across {len(ordered)} distinct scripts over 4 days",
             )
         )
         ax_lag.legend(loc="lower right", framealpha=0.92)
@@ -669,8 +669,8 @@ def render_fig5_role_and_ecology(synthesis_dir: Path, fig_dir: Path) -> list[Pat
         ax_ec.grid(axis="y", color="#e2e8f0", linewidth=0.6, alpha=0.7)
         ax_ec.set_xticks(x, [t(*AXIS_LABELS[a]) for a in axes_order])
         ax_ec.set_ylim(0, 16.5)
-        ax_ec.set_ylabel(t("具备该类功能的比例 (%)", "Function presence rate (%)"))
-        ax_ec.set_title(t("B  叙事帖内容对比：柱为按帖，空心圆为按稿", "B  Narrative posts: bars per post, circles per script"))
+        ax_ec.set_ylabel(t("Jev 判为具备该功能的比例 (%)", "Jev 'present' rate (%)"))
+        ax_ec.set_title(t("B  叙事帖内容构成：柱为按帖，空心圆为按稿", "B  Narrative posts: bars per post, circles per script"))
         ax_ec.legend(ncol=2, loc="upper right", framealpha=0.92)
 
         days_idx = np.arange(len(daily_df))
@@ -695,7 +695,7 @@ def render_fig5_role_and_ecology(synthesis_dir: Path, fig_dir: Path) -> list[Pat
         ax_dy.set_xticks(tick_idx, [day_labels[i] for i in tick_idx])
         ax_dy.set_xlabel(t("发帖日期", "Publication date"))
         ax_dy.set_ylabel(t("同日发布帖的未触顶累计分享占比 (%)", "% of uncapped shares by pub date"))
-        ax_dy.set_title(t("C  按发帖日分组的发帖量与累计分享占比", "C  Post volume and cumulative shares by publication date"))
+        ax_dy.set_title(t("C  按发帖日汇总的发帖量与累计分享占比（110,624 帖）", "C  Post volume and cumulative shares by publication date"))
         ax_dy.legend(loc="upper right", framealpha=0.92)
 
         return _save_dual(fig, fig_dir, "fig5_role_and_ecology")

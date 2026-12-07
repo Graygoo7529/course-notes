@@ -180,7 +180,7 @@ def render_fig1_corpus_and_clock(foundation_dir: Path, fig_dir: Path) -> list[Pa
         ax2.set_xlabel(t("分钟内秒位 (:00–:59)", "Second within minute (:00-:59)"))
         ax2.set_ylabel(t("跨两日及以上命中的昵称数", "Accounts hitting second on >=2 dates"))
         ax2.set_title(
-            t("B  分钟内各秒位跨日复现昵称数（10,544 个多日活跃昵称，110,272 个唯一账号时刻）", "B  Cross-day account recurrence by second within minute")
+            t("B  各秒位跨日复现的昵称数", "B  Cross-day recurrent accounts by second")
         )
         ax2.legend(loc="upper right", framealpha=0.92)
 
@@ -695,7 +695,7 @@ def render_fig5_role_and_ecology(synthesis_dir: Path, fig_dir: Path) -> list[Pat
         ax_dy.set_xticks(tick_idx, [day_labels[i] for i in tick_idx])
         ax_dy.set_xlabel(t("发帖日期", "Publication date"))
         ax_dy.set_ylabel(t("同日发布帖的未触顶累计分享占比 (%)", "% of uncapped shares by pub date"))
-        ax_dy.set_title(t("C  按发帖日汇总的发帖量与累计分享占比（110,624 帖）", "C  Post volume and cumulative shares by publication date"))
+        ax_dy.set_title(t("C  按发帖日汇总的发帖量与累计分享占比", "C  Post volume and cumulative shares by publication date"))
         ax_dy.legend(loc="upper right", framealpha=0.92)
 
         return _save_dual(fig, fig_dir, "fig5_role_and_ecology")

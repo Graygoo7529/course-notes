@@ -16,9 +16,11 @@ from midterm_cib.models import ECOLOGY_QUESTIONS, JEV_MODEL
 from midterm_cib.synthesis import (
     ECOLOGY_CONTROLS,
     audit_reversals,
+    build_daily_dynamics,
     build_role_synthesis,
     coord_event_row_sets,
     run,
+    summarize_ecology_sets,
 )
 from midterm_cib.texts import AXES, describe
 
@@ -39,6 +41,46 @@ def make_ecology_reply(choices: dict[str, str], main_prob: float = 0.90) -> dict
 
 
 class SynthesisTests(unittest.TestCase):
+    def test_ecology_post_text_and_template_denominators(self) -> None:
+        posts = pd.DataFrame({
+            "excel_row": range(2, 8),
+            "text_mode": ["narrative"] * 5 + ["tag_only"],
+            "body": ["甲", "甲", "甲", "乙", "丙", ""],
+            "text_id": ["a", "a", "a_with_other_tags", "b", "c", "tag"],
+        })
+        ids = posts.drop_duplicates("text_id")[["text_id"]]
+        lex = ids.assign(**{f"anchor_{axis}": "" for axis in AXES})
+        ledger = ids.assign(**{f"jev_{axis}": ["present", "absent", "present", "unclear", "present"]
+                               for axis in AXES})
+        comp = summarize_ecology_sets(posts, lex, ledger, {"coord_witness_literal": set(posts.excel_row)})
+        commerce = comp[comp.axis.eq("commerce")].set_index("text_scope")
+        row = commerce.loc["narrative_only"]
+        self.assertEqual((row.present, row.n_posts, row.unique_present, row.n_unique_texts), (3, 5, 2, 4))
+        self.assertEqual((row.present_pct, row.unique_present_pct), (60., 50.))
+        self.assertTrue(pd.isna(row.present_ci95_low_pct))
+        # 剔除阳性最多的正文（包括同正文不同标签的阴性帖），不是只剔除其阳性行。
+        self.assertEqual(row.top_present_body_id, sha256_json("甲"))
+        self.assertEqual((row.present_without_top_body, row.posts_without_top_body), (1, 2))
+        self.assertEqual(commerce.at["all_posts", "n_posts"], 6)
+
+    def test_daily_shares_use_publication_day_and_only_share_cap(self) -> None:
+        posts = pd.DataFrame({
+            "excel_row": [2, 3, 4, 5, 6, 7],
+            "pub_time": pd.to_datetime(["2024-03-10"] * 5 + ["2024-03-11"]),
+            "likes_at_cap": [True, False, False, False, False, False],
+            "shares_at_cap": [False, True, False, False, False, False],
+            "shares": [90, 100000, 3, 4, 5, 20],
+            "text_id": "a", "text_mode": "narrative",
+        })
+        ledger = pd.DataFrame({"text_id": ["a"], **{f"jev_{a}": ["present"] for a in AXES}})
+        sets = {k: set(posts.excel_row) for k in ("coord_node_events_literal", "coord_node_events_jev095",
+                                                  "coord_witness_literal", "coord_witness_jev095", "high_share")}
+        daily = build_daily_dynamics(posts, ledger, sets).set_index("day")
+        self.assertEqual(daily.at["2024-03-10", "shares_uncapped_posts"], 4)
+        self.assertEqual(daily.at["2024-03-10", "uncapped_shares_sum"], 102)
+        self.assertEqual(daily.at["2024-03-10", "coord_jev_top3_uncapped_shares"], 99)
+        self.assertEqual(daily.at["2024-03-11", "uncapped_shares_sum"], 20)
+
     def test_unscored_never_mixed_into_lower_if_quadrant(self) -> None:
         accounts = pd.DataFrame(
             {

@@ -602,7 +602,7 @@ def summarize_ecology_sets(
     """汇总各目标集合在全量帖子与纯叙事子口径下的三轴 Jev 分布及词面锚点对照。"""
     lex_lookup = unique_texts.set_index("text_id")[[f"anchor_{a}" for a in AXES]].ne("")
     jev_lookup = ecology_ledger.set_index("text_id")[[f"jev_{a}" for a in AXES]]
-    joined = posts[["excel_row", "text_id", "text_mode"]].join(jev_lookup, on="text_id").join(lex_lookup, on="text_id")
+    joined = posts[["excel_row", "text_id", "text_mode", "body"]].join(jev_lookup, on="text_id").join(lex_lookup, on="text_id")
 
     records: list[dict[str, Any]] = []
     for subset_name, excel_rows in row_sets.items():
@@ -614,7 +614,8 @@ def summarize_ecology_sets(
             ("narrative_only", sub_all.loc[sub_all["text_mode"].eq("narrative")]),
         ):
             n_posts = int(len(frame))
-            n_texts = int(frame["text_id"].nunique())
+            texts = frame.drop_duplicates("text_id")
+            n_texts = len(texts)
             for axis in AXES:
                 col = frame[f"jev_{axis}"]
                 if col.isna().any():
@@ -625,7 +626,19 @@ def summarize_ecology_sets(
                 c_unread = int(col.eq("unreadable").sum())
                 if c_present + c_absent + c_unclear + c_unread != n_posts:
                     raise ValueError(f"集合 {subset_name} ({text_scope}) 在轴 {axis} 分母不闭合")
-                lo, hi = wilson_ci_pct(c_present, n_posts)
+                # 随机基线按帖抽样；协同见证帖中的重复发稿不是独立抽样。
+                lo, hi = wilson_ci_pct(c_present, n_posts) if subset_name == "random_baseline" and n_posts else (np.nan, np.nan)
+                unique_present = int(texts[f"jev_{axis}"].eq("present").sum())
+                # 对叙事帖做留一模板检查：按该轴阳性帖子数选正文（同数按正文排序），
+                # 剔除它的所有发布，包括标签不同、因而全文判读可能不同的帖子。
+                top_id = None
+                remaining_n = remaining_present = None
+                if text_scope == "narrative_only" and c_present:
+                    top = frame.loc[col.eq("present")].groupby("body", sort=True).size().idxmax()
+                    keep = frame["body"].ne(top)
+                    top_id = sha256_json(top)
+                    remaining_n = int(keep.sum())
+                    remaining_present = int((keep & col.eq("present")).sum())
                 lex_hits = int(frame[f"anchor_{axis}"].sum())
                 records.append(
                     {
@@ -634,6 +647,13 @@ def summarize_ecology_sets(
                         "axis": axis,
                         "n_posts": n_posts,
                         "n_unique_texts": n_texts,
+                        "unique_present": unique_present,
+                        "unique_present_pct": 100.0 * unique_present / n_texts if n_texts else np.nan,
+                        "top_present_body_id": top_id,
+                        "posts_without_top_body": remaining_n,
+                        "present_without_top_body": remaining_present,
+                        "present_without_top_body_pct": 100.0 * remaining_present / remaining_n
+                        if remaining_n and remaining_present is not None else np.nan,
                         "present": c_present,
                         "absent": c_absent,
                         "unclear": c_unclear,
@@ -656,7 +676,7 @@ def build_daily_dynamics(
     ecology_ledger: pd.DataFrame,
     row_sets: dict[str, set[int]],
 ) -> pd.DataFrame:
-    """构建 19 天舆论周期声量、未触顶分享捕获及重点集合三轴演化表。"""
+    """按发帖日分组；分享为采集快照中的累计数，分子与分母都仅排除分享触顶帖。"""
     jev_lookup = ecology_ledger.set_index("text_id")[[f"jev_{a}" for a in AXES]]
     df = posts[["excel_row", "pub_time", "shares", "shares_at_cap", "text_id", "text_mode"]].join(
         jev_lookup, on="text_id"
@@ -699,6 +719,7 @@ def build_daily_dynamics(
                 "coord_jev_posts": int(len(g_jev)),
                 "coord_jev_post_pct": (100.0 * len(g_jev) / total_p) if total_p else 0.0,
                 "coord_jev_uncapped_shares": sh_jev,
+                "coord_jev_top3_uncapped_shares": int(g_jev["uncapped_shares"].nlargest(3).sum()),
                 "coord_jev_share_pct": (100.0 * sh_jev / total_sh) if total_sh else 0.0,
                 "coord_node_lit_posts": int(grp["excel_row"].isin(lit_n).sum()),
                 "coord_node_jev_posts": int(grp["excel_row"].isin(jev_n).sum()),
@@ -759,6 +780,8 @@ def run(
         "random_baseline": random_rows,
         "coord_witness_literal": lit_witness_rows,
         "coord_witness_jev095": jev_witness_rows,
+        "coord_witness_gained": jev_witness_rows - lit_witness_rows,
+        "coord_witness_lost": lit_witness_rows - jev_witness_rows,
         "coord_node_events_literal": lit_node_rows,
         "coord_node_events_jev095": jev_node_rows,
         "high_share": high_share_rows,
@@ -794,6 +817,9 @@ def run(
         "accounts_total": int(len(role_df)),
         "accounts_scored": int(role_df["eligible"].sum()),
         "accounts_unscored": int((~role_df["eligible"]).sum()),
+        "coord_nodes_retained": int((role_df["lit_sig_partners"].gt(0) & role_df["jev_sig_partners"].gt(0)).sum()),
+        "coord_nodes_gained": int(role_df["gained_in_jev095"].sum()),
+        "coord_nodes_lost": int(role_df["lost_in_jev095"].sum()),
         "literal_roles": role_df["lit_role"].value_counts().to_dict(),
         "jev095_roles": role_df["jev_role"].value_counts().to_dict(),
         "reversal_pairs_audited": int(len(rev_audit)),

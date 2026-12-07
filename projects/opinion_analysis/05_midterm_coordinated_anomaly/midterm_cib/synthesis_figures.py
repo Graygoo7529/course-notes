@@ -66,7 +66,8 @@ def render_synthesis_figure(
         # 左侧栏：未评分 (<5 时刻)
         un_lit = unscored.loc[unscored["lit_sig_partners"].gt(0)]
         un_new = unscored.loc[unscored["gained_in_jev095"]]
-        un_base_n = int((unscored["lit_sig_partners"].eq(0)).sum())
+        un_lost_n = int(unscored["lost_in_jev095"].sum())
+        un_base_n = int((unscored["lit_sig_partners"].eq(0) & unscored["jev_sig_partners"].eq(0)).sum())
         if len(un_lit):
             jx = rng.uniform(-0.26, 0.26, size=len(un_lit))
             colors = np.where(un_lit["lit_cross_text_partners"].gt(0), "#266782", "#7f8c8d")
@@ -87,7 +88,7 @@ def render_synthesis_figure(
         ax_un.text(
             0.0,
             0.06,
-            t(f"无显著边\n{un_base_n:,}", f"Uncoord\n{un_base_n:,}"),
+            t(f"两图均无边\n{un_base_n:,}", f"Neither graph\n{un_base_n:,}"),
             ha="center",
             va="center",
             fontsize=8,
@@ -97,7 +98,8 @@ def render_synthesis_figure(
         ax_un.text(
             0.0,
             np.log1p(12.5),
-            t(f"字面: {len(un_lit)}\nJev+: +{len(un_new)}", f"Lit: {len(un_lit)}\nJev+: +{len(un_new)}"),
+            t(f"字面 {len(un_lit)}\n新增 {len(un_new)} / 退出 {un_lost_n}",
+              f"Literal {len(un_lit)}\n+{len(un_new)} / −{un_lost_n}"),
             ha="center",
             va="top",
             fontsize=8,
@@ -195,9 +197,10 @@ def render_synthesis_figure(
             fontsize=7.5,
             color="#a64b2a",
         )
-        ax_sc.set_xlabel(t("个体组内孤立森林百分位 (满 5 个时刻，N = 3,184)", "Within-mask Isolation Forest percentile (N = 3,184)"))
+        ax_sc.set_xlabel(t(f"个体组内孤立森林百分位（已评分 {len(scored):,} 个昵称）",
+                           f"Within-group Isolation Forest percentile (N = {len(scored):,})"))
         ax_sc.set_title(
-            t("A2  个体行为分位 × 群体显著协同（双筛正交盲区）", "A2  Individual IF percentile vs. validated coordination"),
+            t("A2  个体行为分位与显著共发伙伴数", "A2  Individual percentile and significant partners"),
             fontsize=10,
         )
         ax_sc.legend(
@@ -212,30 +215,13 @@ def render_synthesis_figure(
             framealpha=0.9,
         )
 
-        # ---- Panel B: Jev 三轴内容功能对比（all_posts 口径） ----
-        sub_ec = ecology_comp.loc[ecology_comp["text_scope"].eq("all_posts")].copy()
-        n_by_sub = sub_ec.groupby("subset")["n_posts"].first().to_dict()
+        # ---- Panel B: 所有组只比叙事帖；柱为发布次数加权，点为每种全文等权。 ----
+        sub_ec = ecology_comp.loc[ecology_comp["text_scope"].eq("narrative_only")].set_index(["subset", "axis"])
         series_specs = [
-            (
-                "random_baseline",
-                t(f"全库随机基线 ({n_by_sub.get('random_baseline', 0)})", f"Random baseline ({n_by_sub.get('random_baseline', 0)})"),
-                "#586166",
-            ),
-            (
-                "coord_witness_literal",
-                t(f"字面协同见证帖 ({n_by_sub.get('coord_witness_literal', 0)})", f"Literal coord witness ({n_by_sub.get('coord_witness_literal', 0)})"),
-                "#266782",
-            ),
-            (
-                "coord_witness_jev095",
-                t(f"Jev 协同见证帖 ({n_by_sub.get('coord_witness_jev095', 0)})", f"Jev coord witness ({n_by_sub.get('coord_witness_jev095', 0)})"),
-                "#b55920",
-            ),
-            (
-                "high_share",
-                t(f"同档高分享帖 ({n_by_sub.get('high_share', 0)})", f"High-share tail ({n_by_sub.get('high_share', 0)})"),
-                "#a64b2a",
-            ),
+            ("random_baseline", t("随机基线", "Random baseline"), "#586166"),
+            ("coord_witness_literal", t("字面共发", "Literal witness"), "#266782"),
+            ("coord_witness_jev095", t("归并共发", "Merged witness"), "#b55920"),
+            ("high_share", t("同档高分享", "High-share tail"), "#a64b2a"),
         ]
         axes_order = ["controversy", "mourning", "commerce"]
         x = np.arange(len(axes_order), dtype=float)
@@ -243,36 +229,27 @@ def render_synthesis_figure(
         offsets = np.linspace(-1.5 * width, 1.5 * width, len(series_specs))
 
         for offset, (subset_key, label, color) in zip(offsets, series_specs, strict=True):
-            part = sub_ec.loc[sub_ec["subset"].eq(subset_key)].set_index("axis").reindex(axes_order)
+            part = sub_ec.loc[subset_key].reindex(axes_order)
             vals = part["present_pct"].to_numpy(dtype=float)
-            lo = vals - part["present_ci95_low_pct"].to_numpy(dtype=float)
-            hi = part["present_ci95_high_pct"].to_numpy(dtype=float) - vals
-            bars = ax_ec.bar(x + offset, vals, width=width, label=label, color=color, alpha=0.9)
-            ax_ec.errorbar(
-                x + offset,
-                vals,
-                yerr=np.vstack([np.maximum(0.0, lo), np.maximum(0.0, hi)]),
-                fmt="none",
-                ecolor="#222222",
-                elinewidth=0.9,
-                capsize=2.2,
-            )
-            for bar, v in zip(bars, vals, strict=True):
-                ax_ec.text(
-                    bar.get_x() + bar.get_width() / 2.0,
-                    v + 2.2,
-                    f"{v:.1f}%",
-                    ha="center",
-                    va="bottom",
-                    fontsize=7,
-                    color="#222222",
-                )
+            n = int(part["n_posts"].iloc[0])
+            ax_ec.bar(x + offset, vals if n else np.full_like(vals, np.nan), width=width,
+                      label=f"{label} (n={n})", color=color, alpha=0.85)
+            ax_ec.scatter(x + offset, part["unique_present_pct"], s=18, marker="o", facecolors="white",
+                          edgecolors="black", linewidths=.9, zorder=3)
+            if subset_key == "coord_witness_literal":
+                val = part.at["commerce", "present_without_top_body_pct"]
+                if pd.notna(val):
+                    ax_ec.scatter(x[axes_order.index("commerce")] + offset, val, marker="x", color="black",
+                                  s=24, zorder=4)
+                    ax_ec.annotate(t(f"去最大促销模板 {val:.2f}%", f"Without top promotion: {val:.2f}%"),
+                                   (x[-1]+offset, val), xytext=(-16, 12), textcoords="offset points",
+                                   ha="right", fontsize=7, arrowprops={"arrowstyle": "-", "lw": .7})
 
         ax_ec.set_xticks(x, [t(*AXIS_LABELS[a]) for a in axes_order])
-        ax_ec.set_ylim(0, min(105.0, float(sub_ec["present_ci95_high_pct"].max()) + 16.0))
-        ax_ec.set_ylabel(t("Jev 判别 present 占比 (%)", "Jev 'present' rate (%)"))
+        ax_ec.set_ylim(bottom=0)
+        ax_ec.set_ylabel(t("Jev 判为该类的比例 (%)", "Jev 'present' rate (%)"))
         ax_ec.set_title(
-            t("B  三轴非互斥内容功能对比（含 95% Wilson 区间）", "B  3-axis non-exclusive content function rates (95% CI)"),
+            t("B  叙事帖内容对比：柱为按帖，圆点为按稿", "B  Narrative posts: bars per post, circles per unique text"),
             fontsize=10,
         )
         ax_ec.legend(fontsize=7.6, ncol=2, loc="upper right")
@@ -301,7 +278,7 @@ def render_synthesis_figure(
             ".-",
             color="#a64b2a",
             linewidth=1.5,
-            label=t("同档高分享帖占日分享 (%)", "High-share % of daily shares"),
+            label=t("同档高分享帖", "High-share posts"),
         )
         ax_dy.plot(
             days_idx,
@@ -310,7 +287,7 @@ def render_synthesis_figure(
             color="#b55920",
             linewidth=1.25,
             markersize=4,
-            label=t("Jev 协同见证占日分享 (%)", "Jev coord % of daily shares"),
+            label=t("归并共发见证帖", "Merged witness posts"),
         )
         ax_dy.plot(
             days_idx,
@@ -318,7 +295,7 @@ def render_synthesis_figure(
             "--",
             color="#266782",
             linewidth=1.2,
-            label=t("字面协同见证占日分享 (%)", "Literal coord % of daily shares"),
+            label=t("字面共发见证帖", "Literal witness posts"),
         )
 
         for milestone, note_zh, note_en in (
@@ -332,9 +309,10 @@ def render_synthesis_figure(
 
         tick_idx = list(range(0, len(day_labels), 2))
         ax_dy.set_xticks(tick_idx, [day_labels[i] for i in tick_idx], rotation=0, fontsize=8)
-        ax_dy.set_ylabel(t("占当日未触顶总分享比例 (%)", "Share of daily uncapped shares (%)"))
+        ax_dy.set_xlabel(t("发帖日期", "Publication date"))
+        ax_dy.set_ylabel(t("同日发布帖的未触顶累计分享占比 (%)", "% of uncapped shares for posts published that day"))
         ax_dy.set_title(
-            t("C  19 天周期：全库声量背景与异常/协同分享占比轨迹", "C  19-day lifecycle: daily volume & share capture"),
+            t("C  按发帖日分组的发帖量与累计分享", "C  Post volume and cumulative shares by publication date"),
             fontsize=10,
         )
         ax_dy.legend(loc="upper right", fontsize=7.5, framealpha=0.9)

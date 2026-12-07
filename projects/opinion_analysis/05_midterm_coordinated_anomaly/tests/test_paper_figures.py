@@ -173,7 +173,7 @@ class PaperFiguresTests(unittest.TestCase):
             ).to_csv(out / "synthesis/04_daily_dynamics.csv", index=False)
 
             paths = build_all_paper_figures(outputs_dir=out, fig_dir=fig_dir)
-            self.assertEqual(len(paths), 10)
+            self.assertEqual(len(paths), 12)
             for p in paths:
                 self.assertTrue(p.is_file())
                 self.assertGreater(p.stat().st_size, 500)

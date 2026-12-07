@@ -59,11 +59,12 @@ uv run python -m midterm_cib.clock
 
 ## 期中论文与统一矢量配图（`paper/`）
 
-全流程实验完成后，运行 `uv run python -m midterm_cib.paper_figures` 可从四级落盘表一次性生成视觉规范统一的全套 5 组论文配图（同时输出 `.svg` 供 Markdown 预览、以及内嵌 TrueType 字体的矢量 `.pdf` 供 LaTeX `\includegraphics` 直接编译）：
+全流程实验完成后，运行 `uv run python -m midterm_cib.paper_figures` 可从四级落盘表一次性生成视觉规范统一的全套论文配图（同时输出 `.svg` 供 Markdown 预览、以及内嵌 TrueType 字体的矢量 `.pdf` 供 LaTeX `\includegraphics` 直接编译）：
 
-- **论文正文与附录推导**：[paper/期中研究论文.md](paper/期中研究论文.md)（标准学术论文体例，含摘要、引言、相关研究、方法、实证结果、讨论结论及三节核心数学推导附录，采用 Pandoc `[@citekey]` 引用语法）。
-- **BibTeX 参考文献库**：[paper/references.bib](paper/references.bib)（与正文引用键一一对应）。
-- **统一矢量配图目录**：`paper/figures/fig1_corpus_and_clock` 至 `fig5_role_and_ecology`（各含 `.svg` 与 `.pdf`，不含任何真实昵称或私密原行文本）。
+- **完整版论文（含数学推导附录）**：[paper/期中研究论文.md](paper/期中研究论文.md)（标准学术论文体例，含摘要、引言、相关研究、方法、实证结果、讨论结论及三节核心数学推导附录，配 5 组图）。
+- **独立精炼版论文（无附录）**：[paper/期中研究论文_精炼版.md](paper/期中研究论文_精炼版.md)（聚焦单号发布节律、二部零模型共发网络、同稿改写归并重切与内容按帖/按稿比较的主线独立成稿，采用平实自然语言阐述，配 4 组图）。
+- **BibTeX 参考文献库**：[paper/references.bib](paper/references.bib)（与两份文稿的 Pandoc `[@citekey]` 引用键对应）。
+- **统一矢量配图目录**：`paper/figures/fig1_corpus_and_clock` 至 `fig5_role_and_ecology` 及精炼版专用双栏图 `lite_fig4_role_and_content`（各含 `.svg` 与 `.pdf`，不含任何真实昵称或私密原行文本）。
 
 ## 研究执行计划索引
 

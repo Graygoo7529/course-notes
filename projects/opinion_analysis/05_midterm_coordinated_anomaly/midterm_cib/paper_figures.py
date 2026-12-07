@@ -701,17 +701,172 @@ def render_fig5_role_and_ecology(synthesis_dir: Path, fig_dir: Path) -> list[Pat
         return _save_dual(fig, fig_dir, "fig5_role_and_ecology")
 
 
+def render_lite_fig4_role_and_content(synthesis_dir: Path, fig_dir: Path) -> list[Path]:
+    """精炼版论文图 4：仅保留单号分位×共发伙伴平面（左）与三组核心叙事帖内容构成对比（右）。"""
+    from .synthesis_figures import AXIS_LABELS
+
+    role_df = pd.read_parquet(synthesis_dir / "04_role_synthesis.parquet")
+    ecology_comp = pd.read_csv(synthesis_dir / "04_ecology_comparison.csv")
+    rng = np.random.default_rng(SEED)
+
+    with _paper_rc() as (_, t):
+        fig = Figure(figsize=(13.0, 5.5), layout="constrained")
+        outer = fig.add_gridspec(1, 2, width_ratios=[1.22, 1.0])
+        left = outer[0].subgridspec(1, 2, width_ratios=[1.15, 3.85], wspace=0.06)
+
+        ax_un = fig.add_subplot(left[0])
+        ax_sc = fig.add_subplot(left[1], sharey=ax_un)
+        ax_ec = fig.add_subplot(outer[1])
+
+        unscored = role_df.loc[~role_df["eligible"]].copy()
+        scored = role_df.loc[role_df["eligible"]].copy()
+
+        def y_pos(partners: pd.Series) -> np.ndarray:
+            return np.log1p(partners.to_numpy(dtype=float))
+
+        un_lit = unscored.loc[unscored["lit_sig_partners"].gt(0)]
+        un_new = unscored.loc[unscored["gained_in_jev095"]]
+        un_lost_n = int(unscored["lost_in_jev095"].sum())
+        un_base_n = int((unscored["lit_sig_partners"].eq(0) & unscored["jev_sig_partners"].eq(0)).sum())
+        if len(un_lit):
+            jx = rng.uniform(-0.26, 0.26, size=len(un_lit))
+            colors = np.where(un_lit["lit_cross_text_partners"].gt(0), C_BLUE, C_GRAY)
+            ax_un.scatter(jx, y_pos(un_lit["lit_sig_partners"]), s=26, c=colors, alpha=0.84, zorder=3)
+        if len(un_new):
+            jx_new = rng.uniform(-0.26, 0.26, size=len(un_new))
+            ax_un.scatter(
+                jx_new, y_pos(un_new["jev_sig_partners"]), s=34, facecolors="none", edgecolors=C_OCHRE, linewidths=1.2, marker="^", zorder=4
+            )
+        ax_un.axhline(np.log1p(0.5), color="#888888", linestyle="--", linewidth=0.9)
+        ax_un.text(
+            0.0,
+            0.05,
+            t(f"两图均无边\n{un_base_n:,}", f"Neither graph\n{un_base_n:,}"),
+            ha="center",
+            va="center",
+            fontsize=7.8,
+            color=C_SLATE,
+            bbox={"boxstyle": "round,pad=0.25", "facecolor": "#f4f6f7", "edgecolor": "#d0d7de"},
+        )
+        ax_un.text(
+            0.0,
+            np.log1p(12.8),
+            t(f"字面 {len(un_lit)}\n新增 {len(un_new)} / 退出 {un_lost_n}", f"Literal {len(un_lit)}\n+{len(un_new)} / -{un_lost_n}"),
+            ha="center",
+            va="top",
+            fontsize=7.8,
+            color="#2c3e50",
+        )
+        ax_un.set_xlim(-0.55, 0.55)
+        ax_un.set_xticks([0.0], [t("未评分\n(<5时刻)", "Unscored\n(<5 times)")])
+        yticks = [0, 1, 2, 3, 5, 8, 13]
+        ax_un.set_yticks(np.log1p(yticks), [str(v) for v in yticks])
+        ax_un.set_ylim(-0.22, np.log1p(16))
+        ax_un.set_ylabel(t("60 分钟显著共发伙伴数 (log1p 刻度)", "Significant co-posting partners (60m, log1p)"))
+        ax_un.set_title(t("A1  侧栏", "A1  Sidebar"))
+
+        sc_uncoord = scored.loc[scored["lit_sig_partners"].eq(0) & ~scored["gained_in_jev095"]]
+        if len(sc_uncoord):
+            jy = rng.uniform(-0.14, 0.14, size=len(sc_uncoord))
+            c_un = np.where(sc_uncoord["if_percentile"].ge(95.0), "#c97a63", "#cbd5e1")
+            ax_sc.scatter(sc_uncoord["if_percentile"], jy, s=8, c=c_un, alpha=0.35, zorder=1)
+        sc_lit = scored.loc[scored["lit_sig_partners"].gt(0)]
+        if len(sc_lit):
+            c_lit = np.where(sc_lit["lit_cross_text_partners"].gt(0), C_BLUE, C_GRAY)
+            ax_sc.scatter(sc_lit["if_percentile"], y_pos(sc_lit["lit_sig_partners"]), s=30, c=c_lit, alpha=0.86, zorder=3)
+        sc_new = scored.loc[scored["gained_in_jev095"]]
+        if len(sc_new):
+            ax_sc.scatter(
+                sc_new["if_percentile"], y_pos(sc_new["jev_sig_partners"]), s=38, facecolors="none", edgecolors=C_OCHRE, linewidths=1.25, marker="^", zorder=4
+            )
+        ax_sc.axhline(np.log1p(0.5), color="#888888", linestyle="--", linewidth=0.9)
+        ax_sc.axvline(50.0, color="#b0b8c1", linestyle=":", linewidth=0.9)
+        ax_sc.axvline(95.0, color=C_TERRA, linestyle="--", linewidth=1.0)
+        ax_sc.set_xlim(-2, 107)
+        ax_sc.tick_params(axis="y", labelleft=False)
+        ax_sc.spines["left"].set_color("#cccccc")
+
+        n_lt50_lit = int((sc_lit["if_percentile"] < 50.0).sum())
+        n_50_95_lit = int(((sc_lit["if_percentile"] >= 50.0) & (sc_lit["if_percentile"] < 95.0)).sum())
+        n_ge95_lit = int((sc_lit["if_percentile"] >= 95.0).sum())
+        sc_jev = scored.loc[scored["jev_sig_partners"].gt(0)]
+        n_lt50_jev = int((sc_jev["if_percentile"] < 50.0).sum())
+        n_50_95_jev = int(((sc_jev["if_percentile"] >= 50.0) & (sc_jev["if_percentile"] < 95.0)).sum())
+        n_ge95_jev = int((sc_jev["if_percentile"] >= 95.0).sum())
+        n_hi_uncoord = int(((scored["lit_sig_partners"] == 0) & (scored["if_percentile"] >= 95.0)).sum())
+
+        top_y = np.log1p(13.8)
+        ax_sc.text(24.0, top_y, t(f"<P50 共发\n字面 {n_lt50_lit} | 归并 {n_lt50_jev}", f"<P50\nLit {n_lt50_lit} | Merged {n_lt50_jev}"), ha="center", va="top", fontsize=7.8, color=C_BLUE)
+        ax_sc.text(72.0, top_y, t(f"P50–95 共发\n字面 {n_50_95_lit} | 归并 {n_50_95_jev}", f"P50-95\nLit {n_50_95_lit} | Merged {n_50_95_jev}"), ha="center", va="top", fontsize=7.8, color=C_BLUE)
+        ax_sc.text(96.0, top_y, t(f"≥P95\n{n_ge95_lit} | {n_ge95_jev}", f">=P95\n{n_ge95_lit} | {n_ge95_jev}"), ha="left", va="top", fontsize=7.8, color=C_TERRA)
+        ax_sc.text(94.0, 0.24, t(f"仅单号≥P95: {n_hi_uncoord}", f"IF>=P95 only: {n_hi_uncoord}"), ha="right", va="bottom", fontsize=7.5, color=C_TERRA)
+        ax_sc.set_xlabel(t(f"单号孤立森林异常百分位（已评分 {len(scored):,} 个昵称）", f"Within-group Isolation Forest percentile (N = {len(scored):,})"))
+        ax_sc.set_title(t("A2  单号异常分位与显著共发伙伴数", "A2  Single-account percentile vs. significant partners"))
+        ax_sc.legend(
+            handles=[
+                Line2D([], [], marker="o", color="w", markerfacecolor=C_BLUE, markersize=6, label=t("字面跨文案共发", "Literal cross-text")),
+                Line2D([], [], marker="o", color="w", markerfacecolor=C_GRAY, markersize=6, label=t("字面单文案复发", "Literal single-text")),
+                Line2D([], [], marker="^", color="w", markeredgecolor=C_OCHRE, markerfacecolor="none", markersize=6.5, label=t("同稿归并新增节点", "Added after script merge")),
+            ],
+            loc="center left",
+            bbox_to_anchor=(0.02, 0.55),
+            framealpha=0.92,
+        )
+
+        sub_ec = ecology_comp.loc[ecology_comp["text_scope"].eq("narrative_only")].set_index(["subset", "axis"])
+        series_specs = [
+            ("random_baseline", t("随机基线叙事帖", "Random narrative baseline"), C_SLATE),
+            ("coord_witness_literal", t("字面共发见证帖", "Literal co-posting witness"), C_BLUE),
+            ("coord_witness_jev095", t("同稿归并见证帖", "Merged co-posting witness"), C_OCHRE),
+        ]
+        axes_order = ["controversy", "mourning", "commerce"]
+        x = np.arange(len(axes_order), dtype=float)
+        width = 0.24
+        offsets = np.linspace(-width, width, len(series_specs))
+
+        for offset, (subset_key, label, color) in zip(offsets, series_specs, strict=True):
+            part = sub_ec.loc[subset_key].reindex(axes_order)
+            vals = part["present_pct"].to_numpy(dtype=float)
+            n = int(part["n_posts"].iloc[0])
+            ax_ec.bar(x + offset, vals if n else np.full_like(vals, np.nan), width=width, label=f"{label} (n={n})", color=color, alpha=0.88)
+            ax_ec.scatter(
+                x + offset, part["unique_present_pct"], s=24, marker="o", facecolors="white", edgecolors="#1a202c", linewidths=1.0, zorder=3
+            )
+            if subset_key == "coord_witness_literal":
+                val = part.at["commerce", "present_without_top_body_pct"]
+                if pd.notna(val):
+                    ax_ec.scatter(x[axes_order.index("commerce")] + offset, val, marker="x", color="#1a202c", s=30, zorder=4)
+                    ax_ec.annotate(
+                        t(f"去掉单篇 42 次促销稿后: {val:.2f}%", f"Without 42-post promo script: {val:.2f}%"),
+                        (x[-1] + offset, float(val)),
+                        xytext=(-12, 16),
+                        textcoords="offset points",
+                        ha="right",
+                        fontsize=7.6,
+                        arrowprops={"arrowstyle": "->", "lw": 0.8},
+                    )
+        ax_ec.grid(axis="y", color="#e2e8f0", linewidth=0.6, alpha=0.7)
+        ax_ec.set_xticks(x, [t(*AXIS_LABELS[a]) for a in axes_order])
+        ax_ec.set_ylim(0, 16.5)
+        ax_ec.set_ylabel(t("Jev 判为具备该功能的比例 (%)", "Jev 'present' rate (%)"))
+        ax_ec.set_title(t("B  叙事帖内容构成：实心柱按帖，空心圆按唯一稿件", "B  Narrative content: bars per post, circles per unique text"))
+        ax_ec.legend(loc="upper right", framealpha=0.92)
+
+        return _save_dual(fig, fig_dir, "lite_fig4_role_and_content")
+
+
 def build_all_paper_figures(
     outputs_dir: Path = OUTPUTS_DIR,
     fig_dir: Path = DEFAULT_PAPER_FIG_DIR,
 ) -> list[Path]:
-    """从已落盘的四阶段实验表一次性导出全套 5 组论文级统一矢量配图。"""
+    """从已落盘的四阶段实验表一次性导出全套论文级统一矢量配图。"""
     generated: list[Path] = []
     generated.extend(render_fig1_corpus_and_clock(outputs_dir / "foundation", fig_dir))
     generated.extend(render_fig2_temporal_cadence(outputs_dir / "anomaly", fig_dir))
     generated.extend(render_fig3_interaction_tail(outputs_dir / "anomaly", fig_dir))
     generated.extend(render_fig4_coordination_network(outputs_dir / "coordination", outputs_dir / "anomaly", fig_dir))
     generated.extend(render_fig5_role_and_ecology(outputs_dir / "synthesis", fig_dir))
+    generated.extend(render_lite_fig4_role_and_content(outputs_dir / "synthesis", fig_dir))
     return generated
 
 

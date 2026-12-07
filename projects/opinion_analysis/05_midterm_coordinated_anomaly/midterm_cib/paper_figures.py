@@ -452,8 +452,8 @@ def render_fig4_coordination_network(coord_dir: Path, anomaly_dir: Path, fig_dir
 
         ax_net.set_title(
             t(
-                f"A  60 分钟显著共发网络拓扑（Jev ≥ 0.95 主归并：{len(graph)} 个昵称，{len(sig)} 条显著边）",
-                f"A  60-min validated coordination topology (Jev>=0.95: {len(graph)} accounts, {len(sig)} edges)",
+                f"A  60 分钟显著共发网络拓扑（同稿归并主图：{len(graph)} 个昵称，{len(sig)} 条显著边）",
+                f"A  60-min validated coordination topology (Merged graph: {len(graph)} accounts, {len(sig)} edges)",
             )
         )
         ax_net.legend(
@@ -626,7 +626,7 @@ def render_fig5_role_and_ecology(synthesis_dir: Path, fig_dir: Path) -> list[Pat
             handles=[
                 Line2D([], [], marker="o", color="w", markerfacecolor=C_BLUE, markersize=6, label=t("字面跨文案共发", "Literal cross-text")),
                 Line2D([], [], marker="o", color="w", markerfacecolor=C_GRAY, markersize=6, label=t("字面单文案复发", "Literal single-text")),
-                Line2D([], [], marker="^", color="w", markeredgecolor=C_OCHRE, markerfacecolor="none", markersize=6.5, label=t("Jev≥0.95 新增节点", "Added in Jev>=0.95")),
+                Line2D([], [], marker="^", color="w", markeredgecolor=C_OCHRE, markerfacecolor="none", markersize=6.5, label=t("同稿归并新增节点", "Added after script merge")),
             ],
             loc="center left",
             bbox_to_anchor=(0.02, 0.56),
@@ -669,7 +669,7 @@ def render_fig5_role_and_ecology(synthesis_dir: Path, fig_dir: Path) -> list[Pat
         ax_ec.grid(axis="y", color="#e2e8f0", linewidth=0.6, alpha=0.7)
         ax_ec.set_xticks(x, [t(*AXIS_LABELS[a]) for a in axes_order])
         ax_ec.set_ylim(0, 16.5)
-        ax_ec.set_ylabel(t("Jev 判为该类的比例 (%)", "Jev 'present' rate (%)"))
+        ax_ec.set_ylabel(t("具备该类功能的比例 (%)", "Function presence rate (%)"))
         ax_ec.set_title(t("B  叙事帖内容对比：柱为按帖，空心圆为按稿", "B  Narrative posts: bars per post, circles per script"))
         ax_ec.legend(ncol=2, loc="upper right", framealpha=0.92)
 

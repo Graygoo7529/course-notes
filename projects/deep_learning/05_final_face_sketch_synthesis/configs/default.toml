@@ -1,0 +1,71 @@
+# 《深度学习应用》期末综合考核统一实验配置
+
+[paths]
+shared_datasets_root = "D:/datasets/cufs-cufsf-v1"
+shared_models_root = "D:/models"
+processed_data_dir = "data/processed/cufs_256"
+splits_manifest = "data/splits/cufs_subject_splits.json"
+checkpoints_dir = "checkpoints"
+outputs_dir = "outputs"
+
+[data]
+dataset_name = "cufs"
+image_size = 256
+in_channels = 3
+sketch_channels = 1
+train_ratio = 0.70
+val_ratio = 0.10
+test_ratio = 0.20
+split_seed = 2026
+horizontal_flip_prob = 0.50
+jitter_crop_margin = 20
+
+[model]
+base_channels = 64
+num_downs = 4
+resnet_blocks = 6
+use_attention_gate = true
+norm_type = "instance"
+
+[gan]
+ndf = 64
+n_layers = 3
+adv_mode = "lsgan"
+use_spectral_norm = true
+replay_buffer_size = 50
+lambda_l1 = 80.0
+lambda_feat = 10.0
+lambda_fm = 10.0
+lambda_grad = 5.0
+
+[train]
+epochs = 200
+decay_start_epoch = 100
+batch_size = 8
+lr_g = 0.0002
+lr_d = 0.0002
+beta1 = 0.5
+beta2 = 0.999
+amp_dtype = "bfloat16"
+seed = 2026
+
+[diffusion]
+base_model_id = "runwayml/stable-diffusion-v1-5"
+local_model_dir = "D:/models/runwayml--stable-diffusion-v1-5"
+prompt_template = "a portrait pencil sketch in cufs_sks style, monochrome graphite line drawing, clean white paper background"
+lora_rank = 16
+lora_alpha = 16.0
+train_steps = 1800
+learning_rate = 0.0001
+fusion_strength = 0.35
+num_inference_steps = 30
+guidance_scale = 5.0
+diversity_seeds = [42, 1024, 2026, 3407]
+
+[vectorize]
+block_size = 31
+adaptive_c = 10.0
+white_floor = 235
+min_component_area = 6
+approx_epsilon = 1.25
+bezier_tension = 0.85

@@ -12,6 +12,7 @@
 | [02b_realtime_cartoon_camera](deep_learning/02b_realtime_cartoon_camera/README.md) | 作业 2（阶段二） | Tauri 2 + OpenVINO 桌面端与 Android ONNX Runtime 实时漫画相机 | [技术路线](deep_learning/02b_realtime_cartoon_camera/docs/技术路线.md) · [架构说明](deep_learning/02b_realtime_cartoon_camera/docs/架构说明.md) |
 | [03_multiface_sketch_hat](deep_learning/03_multiface_sketch_hat/README.md) | 作业 3 | YOLOv5s-Face 多人素描生成与二维几何虚拟戴帽 Web 系统 | [技术路线](deep_learning/03_multiface_sketch_hat/docs/技术路线.md) · [方案评审](deep_learning/03_multiface_sketch_hat/docs/方案评审.md) |
 | [04_unet_face_cartoon](deep_learning/04_unet_face_cartoon/README.md) | 作业 4 | CelebAMask-HQ UNet 语义分割引导的人脸漫画生成 | [技术路线](deep_learning/04_unet_face_cartoon/docs/技术路线.md) · [实现说明](deep_learning/04_unet_face_cartoon/docs/实现说明.md) |
+| [05_final_face_sketch_synthesis](deep_learning/05_final_face_sketch_synthesis/README.md) | 期末综合考核 | 多模型（Res-FCN / 门控 U-Net / PatchGAN / SD-LoRA 融合）人脸素描生成与 SVG 矢量化 | [执行计划与可行性](deep_learning/05_final_face_sketch_synthesis/docs/01-完整执行计划与可行性分析.md) · [思路与技巧详解](../深度学习应用/深度学习应用（x）：期末作业整体思路和技巧设计详解.md) |
 
 ## 大数据与舆论分析导论（`opinion_analysis/`）
 

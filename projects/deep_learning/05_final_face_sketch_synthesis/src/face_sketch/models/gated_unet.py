@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from math import gcd
+
 import torch
 import torch.nn as nn
 
 
+def _group_norm(channels: int) -> nn.Module:
+    return nn.GroupNorm(gcd(8, channels), channels)
+
+
 class _DoubleConv(nn.Module):
-    def __init__(self, in_ch: int, out_ch: int) -> None:
+    def __init__(self, in_ch: int, out_ch: int, norm: Callable[[int], nn.Module]) -> None:
         super().__init__()
         self.net = nn.Sequential(
             nn.ReflectionPad2d(1),
             nn.Conv2d(in_ch, out_ch, kernel_size=3, bias=False),
-            nn.InstanceNorm2d(out_ch),
+            norm(out_ch),
             nn.LeakyReLU(0.2, inplace=True),
             nn.ReflectionPad2d(1),
             nn.Conv2d(out_ch, out_ch, kernel_size=3, bias=False),
-            nn.InstanceNorm2d(out_ch),
+            norm(out_ch),
             nn.LeakyReLU(0.2, inplace=True),
         )
 
@@ -27,16 +34,17 @@ class _DoubleConv(nn.Module):
 class AttentionGate(nn.Module):
     """用深层上采样语义信号 u_k 过滤浅层跳跃连接特征 e_k，放行五官边缘并抑制皮肤光影杂斑。"""
 
-    def __init__(self, skip_channels: int, gating_channels: int, inter_channels: int | None = None) -> None:
+    def __init__(self, skip_channels: int, gating_channels: int, inter_channels: int | None = None,
+                 norm: Callable[[int], nn.Module] = nn.InstanceNorm2d) -> None:
         super().__init__()
         mid = inter_channels if inter_channels is not None else max(8, skip_channels // 2)
         self.w_skip = nn.Sequential(
             nn.Conv2d(skip_channels, mid, kernel_size=1, bias=False),
-            nn.InstanceNorm2d(mid),
+            norm(mid),
         )
         self.w_gate = nn.Sequential(
             nn.Conv2d(gating_channels, mid, kernel_size=1, bias=False),
-            nn.InstanceNorm2d(mid),
+            norm(mid),
         )
         self.psi = nn.Sequential(
             nn.ReLU(inplace=True),
@@ -62,12 +70,14 @@ class GatedUNetGenerator(nn.Module):
         base_channels: int = 64,
         num_downs: int = 4,
         use_attention_gate: bool = True,
+        norm_type: str = "instance",
     ) -> None:
         super().__init__()
         if num_downs < 2:
             raise ValueError("num_downs 至少为 2")
         self.num_downs = num_downs
         self.use_attention_gate = use_attention_gate
+        norm = {"instance": nn.InstanceNorm2d, "group": _group_norm, "batch": nn.BatchNorm2d}[norm_type]
 
         enc_channels = [min(base_channels * (2**i), base_channels * 8) for i in range(num_downs)]
         bottleneck_ch = min(base_channels * (2**num_downs), base_channels * 8)
@@ -76,11 +86,11 @@ class GatedUNetGenerator(nn.Module):
         self.pools = nn.ModuleList()
         prev_ch = in_channels
         for ch in enc_channels:
-            self.encoders.append(_DoubleConv(prev_ch, ch))
+            self.encoders.append(_DoubleConv(prev_ch, ch, norm))
             self.pools.append(nn.Conv2d(ch, ch, kernel_size=3, stride=2, padding=1, bias=False))
             prev_ch = ch
 
-        self.bottleneck = _DoubleConv(prev_ch, bottleneck_ch)
+        self.bottleneck = _DoubleConv(prev_ch, bottleneck_ch, norm)
 
         self.upsamplers = nn.ModuleList()
         self.gates = nn.ModuleList()
@@ -93,12 +103,12 @@ class GatedUNetGenerator(nn.Module):
                     nn.Upsample(scale_factor=2, mode="bilinear", align_corners=False),
                     nn.ReflectionPad2d(1),
                     nn.Conv2d(cur_ch, skip_ch, kernel_size=3, bias=False),
-                    nn.InstanceNorm2d(skip_ch),
+                    norm(skip_ch),
                     nn.ReLU(inplace=True),
                 )
             )
-            self.gates.append(AttentionGate(skip_ch, skip_ch) if use_attention_gate else nn.Identity())
-            self.decoders.append(_DoubleConv(skip_ch * 2, skip_ch))
+            self.gates.append(AttentionGate(skip_ch, skip_ch, norm=norm) if use_attention_gate else nn.Identity())
+            self.decoders.append(_DoubleConv(skip_ch * 2, skip_ch, norm))
             cur_ch = skip_ch
 
         self.head = nn.Sequential(

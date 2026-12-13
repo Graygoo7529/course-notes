@@ -28,6 +28,19 @@ class MetricsAndSvgTest(unittest.TestCase):
         self.assertAlmostEqual(compute_multiseed_diversity([a, a, a]), 0.0, places=6)
         self.assertGreater(compute_multiseed_diversity([a, b, c]), 0.05)
 
+    def test_thin_ink_survives_export_as_a_stroke(self) -> None:
+        for width in (1, 2):
+            sketch = np.full((128, 128), 255, np.uint8)
+            sketch[60:60+width, 20:108] = 0
+            result = sketch_to_svg(sketch)
+            self.assertEqual(result.num_subpaths, 1)
+            path = ET.fromstring(result.svg_text).find("{http://www.w3.org/2000/svg}path")
+            self.assertIsNotNone(path)
+            assert path is not None
+            self.assertEqual(path.attrib["fill"], "none")
+            self.assertIn("107,", path.attrib["d"])
+            self.assertIn("20,", path.attrib["d"])
+
     def test_adaptive_binarization_filters_speckles_and_exports_valid_cubic_bezier_svg(self) -> None:
         # 构造白底画布：包含清晰环形素描主轮廓 + 2 像素微小孤立噪点
         sketch = np.full((128, 128), 248, dtype=np.uint8)

@@ -36,7 +36,7 @@ def run_probe(require_cuda: bool) -> dict[str, object]:
     device = torch.device("cuda" if cuda_ok else "cpu")
     torch.manual_seed(cfg.train.seed)
 
-    # 1. 验证四个演进算子前向/反向及参数规模（使用 128×128 探针尺寸快速验证真实 GPU 算子与混合精度）
+    # 1. 小尺寸 FP32 冒烟测试；实际 BF16 训练在 train.py 中执行。
     probe_size = 128
     photo = torch.randn(2, cfg.data.in_channels, probe_size, probe_size, device=device)
     target = torch.randn(2, cfg.data.sketch_channels, probe_size, probe_size, device=device).clamp(-1.0, 1.0)
@@ -54,6 +54,7 @@ def run_probe(require_cuda: bool) -> dict[str, object]:
         base_channels=32,
         num_downs=3,
         use_attention_gate=True,
+        norm_type=cfg.model.norm_type,
     ).to(device)
     op3_disc = ConditionalPatchGAN(
         photo_channels=cfg.data.in_channels,
@@ -105,8 +106,9 @@ def run_probe(require_cuda: bool) -> dict[str, object]:
         "torch": str(torch.__version__),
         "device": str(device),
         "gpu_name": torch.cuda.get_device_name(0) if cuda_ok else None,
-        "shared_datasets_exists": cfg.paths.shared_datasets_root.parent.exists(),
-        "shared_models_exists": cfg.paths.shared_models_root.exists(),
+        "cuhk_archive_exists": (cfg.paths.shared_datasets_root / "cuhk-kaggle-v1.zip").is_file(),
+        "split_manifest_exists": cfg.paths.splits_manifest.is_file(),
+        "sd_model_index_exists": (cfg.diffusion.local_model_dir / "model_index.json").is_file(),
         "shapes": {
             "op1_res_fcn": list(out_fcn.shape),
             "op2_gated_unet": list(out_unet.shape),

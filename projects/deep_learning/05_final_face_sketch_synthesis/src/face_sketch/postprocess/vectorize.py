@@ -88,6 +88,7 @@ def sketch_to_svg(sketch_gray: NDArray[np.uint8], cfg: VectorizeConfig | None = 
     height, width = sketch_gray.shape
 
     subpaths: list[str] = []
+    thin_paths: list[str] = []
     total_anchors = 0
     for contour in contours:
         if cv2.contourArea(contour) < 1.5 and len(contour) < 5:
@@ -95,6 +96,12 @@ def sketch_to_svg(sketch_gray: NDArray[np.uint8], cfg: VectorizeConfig | None = 
         approx = cv2.approxPolyDP(contour, epsilon=config.approx_epsilon, closed=True)
         pts = np.asarray(approx, dtype=np.float64).reshape(-1, 2)
         if len(pts) < 3:
+            # 单像素或双像素的线被抽稀成两个端点时，闭合填充会直接丢线。
+            # 用原轮廓中心轨迹描边，不把它拼进 evenodd 的面填充路径。
+            if len(pts) == 2:
+                line = cv2.approxPolyDP(contour, epsilon=0.4, closed=False).reshape(-1, 2)
+                thin_paths.append("M " + " L ".join(f"{x},{y}" for x, y in line))
+                total_anchors += len(line)
             continue
         cmd = fit_closed_cubic_bezier_path(pts, tension=config.bezier_tension)
         if cmd:
@@ -107,6 +114,11 @@ def sketch_to_svg(sketch_gray: NDArray[np.uint8], cfg: VectorizeConfig | None = 
         if combined_d
         else ""
     )
+    if thin_paths:
+        path_element += (
+            f'  <path d="{" ".join(thin_paths)}" fill="none" stroke="#141414" '
+            'stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>\n'
+        )
     svg_text = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'width="{width}" height="{height}">\n'
@@ -117,6 +129,6 @@ def sketch_to_svg(sketch_gray: NDArray[np.uint8], cfg: VectorizeConfig | None = 
     return VectorizeResult(
         binary_lineart=binary,
         svg_text=svg_text,
-        num_subpaths=len(subpaths),
+        num_subpaths=len(subpaths) + len(thin_paths),
         num_anchors=total_anchors,
     )

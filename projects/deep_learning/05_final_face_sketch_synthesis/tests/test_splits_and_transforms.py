@@ -78,6 +78,7 @@ class SplitsAndTransformsTest(unittest.TestCase):
         canvas = np.full((200, 200, 3), 255, dtype=np.uint8)
         aligned = align_face_by_eyes(canvas, left_eye=(65.0, 88.0), right_eye=(135.0, 76.0), output_size=128)
         self.assertEqual(aligned.shape, (128, 128, 3))
+        self.assertTrue(np.all(aligned == 255))
 
 
 if __name__ == "__main__":

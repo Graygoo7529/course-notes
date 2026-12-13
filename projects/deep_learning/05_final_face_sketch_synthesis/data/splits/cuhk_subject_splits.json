@@ -1,0 +1,1144 @@
+{
+  "dataset_name": "cuhk_student",
+  "seed": 2026,
+  "counts": {
+    "train": 131,
+    "val": 19,
+    "test": 38,
+    "total": 188
+  },
+  "train": [
+    {
+      "subject_id": "m-086-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-086-01.jpg",
+      "sketch_relpath": "sketches/m-086-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-006-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-006-01.jpg",
+      "sketch_relpath": "sketches/f1-006-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-038-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-038-01.jpg",
+      "sketch_relpath": "sketches/F2-038-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-013-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-013-01.jpg",
+      "sketch_relpath": "sketches/f1-013-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-030-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-030-01.jpg",
+      "sketch_relpath": "sketches/m1-030-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-010-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-010-01.jpg",
+      "sketch_relpath": "sketches/f1-010-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-099-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-099-01.jpg",
+      "sketch_relpath": "sketches/m-099-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-009-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-009-01.jpg",
+      "sketch_relpath": "sketches/f1-009-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-040-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-040-01.jpg",
+      "sketch_relpath": "sketches/M2-040-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-015-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-015-01.jpg",
+      "sketch_relpath": "sketches/F2-015-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-098-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-098-01.jpg",
+      "sketch_relpath": "sketches/m-098-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-079-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-079-01.jpg",
+      "sketch_relpath": "sketches/m-079-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-008-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-008-01.jpg",
+      "sketch_relpath": "sketches/M2-008-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-021-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-021-01.jpg",
+      "sketch_relpath": "sketches/F2-021-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-074-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-074-01.jpg",
+      "sketch_relpath": "sketches/m-074-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-038-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-038-01.jpg",
+      "sketch_relpath": "sketches/M2-038-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-009-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-009-01.jpg",
+      "sketch_relpath": "sketches/M2-009-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-100-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-100-01.jpg",
+      "sketch_relpath": "sketches/m-100-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-049-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-049-01.jpg",
+      "sketch_relpath": "sketches/M2-049-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-044-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-044-01.jpg",
+      "sketch_relpath": "sketches/M2-044-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-009-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-009-01.jpg",
+      "sketch_relpath": "sketches/m1-009-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-037-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-037-01.jpg",
+      "sketch_relpath": "sketches/m1-037-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-013-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-013-01.jpg",
+      "sketch_relpath": "sketches/M2-013-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-014-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-014-01.jpg",
+      "sketch_relpath": "sketches/F2-014-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-023-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-023-01.jpg",
+      "sketch_relpath": "sketches/M2-023-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-036-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-036-01.jpg",
+      "sketch_relpath": "sketches/F2-036-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-037-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-037-01.jpg",
+      "sketch_relpath": "sketches/M2-037-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-031-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-031-01.jpg",
+      "sketch_relpath": "sketches/M2-031-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-017-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-017-01.jpg",
+      "sketch_relpath": "sketches/m1-017-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-019-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-019-01.jpg",
+      "sketch_relpath": "sketches/m1-019-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-033-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-033-01.jpg",
+      "sketch_relpath": "sketches/M2-033-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-014-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-014-01.jpg",
+      "sketch_relpath": "sketches/M2-014-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-023-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-023-01.jpg",
+      "sketch_relpath": "sketches/m1-023-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-071-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-071-01.jpg",
+      "sketch_relpath": "sketches/m-071-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-016-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-016-01.jpg",
+      "sketch_relpath": "sketches/M2-016-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-051-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-051-01.jpg",
+      "sketch_relpath": "sketches/M2-051-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-089-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-089-01.jpg",
+      "sketch_relpath": "sketches/m-089-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-011-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-011-01.jpg",
+      "sketch_relpath": "sketches/M2-011-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-023-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-023-01.jpg",
+      "sketch_relpath": "sketches/F2-023-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-083-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-083-01.jpg",
+      "sketch_relpath": "sketches/m-083-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-040-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-040-01.jpg",
+      "sketch_relpath": "sketches/m1-040-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-093-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-093-01.jpg",
+      "sketch_relpath": "sketches/m-093-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-043-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-043-01.jpg",
+      "sketch_relpath": "sketches/f-043-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-012-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-012-01.jpg",
+      "sketch_relpath": "sketches/f1-012-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-072-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-072-01.jpg",
+      "sketch_relpath": "sketches/m-072-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-010-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-010-01.jpg",
+      "sketch_relpath": "sketches/m1-010-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-002-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-002-01.jpg",
+      "sketch_relpath": "sketches/m1-002-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-045-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-045-01.jpg",
+      "sketch_relpath": "sketches/M2-045-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-006-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-006-01.jpg",
+      "sketch_relpath": "sketches/m1-006-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-029-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-029-01.jpg",
+      "sketch_relpath": "sketches/m1-029-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-012-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-012-01.jpg",
+      "sketch_relpath": "sketches/m1-012-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-060-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-060-01.jpg",
+      "sketch_relpath": "sketches/M2-060-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-067-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-067-01.jpg",
+      "sketch_relpath": "sketches/m-067-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-022-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-022-01.jpg",
+      "sketch_relpath": "sketches/F2-022-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-096-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-096-01.jpg",
+      "sketch_relpath": "sketches/m-096-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-039-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-039-01.jpg",
+      "sketch_relpath": "sketches/M2-039-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-019-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-019-01.jpg",
+      "sketch_relpath": "sketches/F2-019-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-056-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-056-01.jpg",
+      "sketch_relpath": "sketches/M2-056-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-004-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-004-01.jpg",
+      "sketch_relpath": "sketches/m1-004-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-032-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-032-01.jpg",
+      "sketch_relpath": "sketches/M2-032-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-017-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-017-01.jpg",
+      "sketch_relpath": "sketches/F2-017-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-036-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-036-01.jpg",
+      "sketch_relpath": "sketches/M2-036-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-027-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-027-01.jpg",
+      "sketch_relpath": "sketches/m1-027-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-024-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-024-01.jpg",
+      "sketch_relpath": "sketches/F2-024-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-042-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-042-01.jpg",
+      "sketch_relpath": "sketches/M2-042-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-006-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-006-01.jpg",
+      "sketch_relpath": "sketches/F2-006-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-014-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-014-01.jpg",
+      "sketch_relpath": "sketches/m1-014-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-025-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-025-01.jpg",
+      "sketch_relpath": "sketches/M2-025-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-059-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-059-01.jpg",
+      "sketch_relpath": "sketches/M2-059-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-066-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-066-01.jpg",
+      "sketch_relpath": "sketches/m-066-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-018-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-018-01.jpg",
+      "sketch_relpath": "sketches/m1-018-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-026-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-026-01.jpg",
+      "sketch_relpath": "sketches/m1-026-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-029-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-029-01.jpg",
+      "sketch_relpath": "sketches/M2-029-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-031-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-031-01.jpg",
+      "sketch_relpath": "sketches/m1-031-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-080-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-080-01.jpg",
+      "sketch_relpath": "sketches/m-080-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-010-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-010-01.jpg",
+      "sketch_relpath": "sketches/F2-010-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-035-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-035-01.jpg",
+      "sketch_relpath": "sketches/M2-035-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-041-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-041-01.jpg",
+      "sketch_relpath": "sketches/M2-041-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-078-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-078-01.jpg",
+      "sketch_relpath": "sketches/m-078-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-048-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-048-01.jpg",
+      "sketch_relpath": "sketches/M2-048-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-095-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-095-01.jpg",
+      "sketch_relpath": "sketches/m-095-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-012-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-012-01.jpg",
+      "sketch_relpath": "sketches/F2-012-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-007-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-007-01.jpg",
+      "sketch_relpath": "sketches/m1-007-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-035-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-035-01.jpg",
+      "sketch_relpath": "sketches/m1-035-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-030-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-030-01.jpg",
+      "sketch_relpath": "sketches/F2-030-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-008-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-008-01.jpg",
+      "sketch_relpath": "sketches/F2-008-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-040-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-040-01.jpg",
+      "sketch_relpath": "sketches/f-040-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-026-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-026-01.jpg",
+      "sketch_relpath": "sketches/M2-026-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-041-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-041-01.jpg",
+      "sketch_relpath": "sketches/m1-041-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-039-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-039-01.jpg",
+      "sketch_relpath": "sketches/f-039-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-034-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-034-01.jpg",
+      "sketch_relpath": "sketches/F2-034-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-025-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-025-01.jpg",
+      "sketch_relpath": "sketches/m1-025-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-013-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-013-01.jpg",
+      "sketch_relpath": "sketches/F2-013-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-039-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-039-01.jpg",
+      "sketch_relpath": "sketches/m1-039-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-097-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-097-01.jpg",
+      "sketch_relpath": "sketches/m-097-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-015-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-015-01.jpg",
+      "sketch_relpath": "sketches/M2-015-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-085-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-085-01.jpg",
+      "sketch_relpath": "sketches/m-085-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-033-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-033-01.jpg",
+      "sketch_relpath": "sketches/m1-033-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-033-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-033-01.jpg",
+      "sketch_relpath": "sketches/F2-033-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-012-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-012-01.jpg",
+      "sketch_relpath": "sketches/M2-012-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-020-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-020-01.jpg",
+      "sketch_relpath": "sketches/m1-020-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-101-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-101-01.jpg",
+      "sketch_relpath": "sketches/m-101-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-077-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-077-01.jpg",
+      "sketch_relpath": "sketches/m-077-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-022-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-022-01.jpg",
+      "sketch_relpath": "sketches/M2-022-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-091-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-091-01.jpg",
+      "sketch_relpath": "sketches/m-091-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-035-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-035-01.jpg",
+      "sketch_relpath": "sketches/F2-035-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-092-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-092-01.jpg",
+      "sketch_relpath": "sketches/m-092-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-069-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-069-01.jpg",
+      "sketch_relpath": "sketches/m-069-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-003-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-003-01.jpg",
+      "sketch_relpath": "sketches/f1-003-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-016-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-016-01.jpg",
+      "sketch_relpath": "sketches/F2-016-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-008-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-008-01.jpg",
+      "sketch_relpath": "sketches/f1-008-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-020-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-020-01.jpg",
+      "sketch_relpath": "sketches/F2-020-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-007-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-007-01.jpg",
+      "sketch_relpath": "sketches/F2-007-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-017-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-017-01.jpg",
+      "sketch_relpath": "sketches/M2-017-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-054-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-054-01.jpg",
+      "sketch_relpath": "sketches/M2-054-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-013-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-013-01.jpg",
+      "sketch_relpath": "sketches/m1-013-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-026-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-026-01.jpg",
+      "sketch_relpath": "sketches/F2-026-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-028-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-028-01.jpg",
+      "sketch_relpath": "sketches/M2-028-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-027-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-027-01.jpg",
+      "sketch_relpath": "sketches/F2-027-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-065-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-065-01.jpg",
+      "sketch_relpath": "sketches/m-065-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-081-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-081-01.jpg",
+      "sketch_relpath": "sketches/m-081-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-015-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-015-01.jpg",
+      "sketch_relpath": "sketches/m1-015-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-027-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-027-01.jpg",
+      "sketch_relpath": "sketches/M2-027-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-076-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-076-01.jpg",
+      "sketch_relpath": "sketches/m-076-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-088-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-088-01.jpg",
+      "sketch_relpath": "sketches/m-088-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-053-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-053-01.jpg",
+      "sketch_relpath": "sketches/M2-053-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-064-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-064-01.jpg",
+      "sketch_relpath": "sketches/m-064-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-021-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-021-01.jpg",
+      "sketch_relpath": "sketches/m1-021-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-005-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-005-01.jpg",
+      "sketch_relpath": "sketches/f1-005-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-057-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-057-01.jpg",
+      "sketch_relpath": "sketches/M2-057-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-001-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-001-01.jpg",
+      "sketch_relpath": "sketches/m1-001-01-sz1.jpg"
+    }
+  ],
+  "val": [
+    {
+      "subject_id": "f1-014-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-014-01.jpg",
+      "sketch_relpath": "sketches/f1-014-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-010-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-010-01.jpg",
+      "sketch_relpath": "sketches/M2-010-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-061-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-061-01.jpg",
+      "sketch_relpath": "sketches/M2-061-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-024-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-024-01.jpg",
+      "sketch_relpath": "sketches/M2-024-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-001-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-001-01.jpg",
+      "sketch_relpath": "sketches/f1-001-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-063-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-063-01.jpg",
+      "sketch_relpath": "sketches/m-063-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-037-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-037-01.jpg",
+      "sketch_relpath": "sketches/F2-037-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-062-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-062-01.jpg",
+      "sketch_relpath": "sketches/M2-062-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-075-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-075-01.jpg",
+      "sketch_relpath": "sketches/m-075-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-042-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-042-01.jpg",
+      "sketch_relpath": "sketches/f-042-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-018-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-018-01.jpg",
+      "sketch_relpath": "sketches/M2-018-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-030-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-030-01.jpg",
+      "sketch_relpath": "sketches/M2-030-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-090-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-090-01.jpg",
+      "sketch_relpath": "sketches/m-090-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-011-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-011-01.jpg",
+      "sketch_relpath": "sketches/m1-011-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-055-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-055-01.jpg",
+      "sketch_relpath": "sketches/M2-055-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-046-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-046-01.jpg",
+      "sketch_relpath": "sketches/M2-046-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-082-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-082-01.jpg",
+      "sketch_relpath": "sketches/m-082-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-008-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-008-01.jpg",
+      "sketch_relpath": "sketches/m1-008-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-011-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-011-01.jpg",
+      "sketch_relpath": "sketches/F2-011-01-sz1.jpg"
+    }
+  ],
+  "test": [
+    {
+      "subject_id": "m1-032-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-032-01.jpg",
+      "sketch_relpath": "sketches/m1-032-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-043-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-043-01.jpg",
+      "sketch_relpath": "sketches/M2-043-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-007-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-007-01.jpg",
+      "sketch_relpath": "sketches/f1-007-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-084-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-084-01.jpg",
+      "sketch_relpath": "sketches/m-084-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-019-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-019-01.jpg",
+      "sketch_relpath": "sketches/M2-019-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-094-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-094-01.jpg",
+      "sketch_relpath": "sketches/m-094-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-038-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-038-01.jpg",
+      "sketch_relpath": "sketches/m1-038-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-087-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-087-01.jpg",
+      "sketch_relpath": "sketches/m-087-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-036-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-036-01.jpg",
+      "sketch_relpath": "sketches/m1-036-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-073-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-073-01.jpg",
+      "sketch_relpath": "sketches/m-073-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-003-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-003-01.jpg",
+      "sketch_relpath": "sketches/m1-003-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-005-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-005-01.jpg",
+      "sketch_relpath": "sketches/m1-005-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-004-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-004-01.jpg",
+      "sketch_relpath": "sketches/f1-004-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-028-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-028-01.jpg",
+      "sketch_relpath": "sketches/m1-028-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-032-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-032-01.jpg",
+      "sketch_relpath": "sketches/F2-032-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-021-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-021-01.jpg",
+      "sketch_relpath": "sketches/M2-021-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-025-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-025-01.jpg",
+      "sketch_relpath": "sketches/F2-025-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-041-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-041-01.jpg",
+      "sketch_relpath": "sketches/f-041-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-015-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-015-01.jpg",
+      "sketch_relpath": "sketches/f1-015-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-052-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-052-01.jpg",
+      "sketch_relpath": "sketches/M2-052-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-005-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-005-01.jpg",
+      "sketch_relpath": "sketches/F2-005-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-029-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-029-01.jpg",
+      "sketch_relpath": "sketches/F2-029-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-068-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-068-01.jpg",
+      "sketch_relpath": "sketches/m-068-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-011-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-011-01.jpg",
+      "sketch_relpath": "sketches/f1-011-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-018-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-018-01.jpg",
+      "sketch_relpath": "sketches/F2-018-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-016-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-016-01.jpg",
+      "sketch_relpath": "sketches/m1-016-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-034-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-034-01.jpg",
+      "sketch_relpath": "sketches/M2-034-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-028-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-028-01.jpg",
+      "sketch_relpath": "sketches/F2-028-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-022-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-022-01.jpg",
+      "sketch_relpath": "sketches/m1-022-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-034-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-034-01.jpg",
+      "sketch_relpath": "sketches/m1-034-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-047-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-047-01.jpg",
+      "sketch_relpath": "sketches/M2-047-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f1-002-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f1-002-01.jpg",
+      "sketch_relpath": "sketches/f1-002-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-031-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-031-01.jpg",
+      "sketch_relpath": "sketches/F2-031-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-050-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-050-01.jpg",
+      "sketch_relpath": "sketches/M2-050-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-070-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-070-01.jpg",
+      "sketch_relpath": "sketches/m-070-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m-058-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m-058-01.jpg",
+      "sketch_relpath": "sketches/M2-058-01-sz1.jpg"
+    },
+    {
+      "subject_id": "f-009-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/f-009-01.jpg",
+      "sketch_relpath": "sketches/F2-009-01-sz1.jpg"
+    },
+    {
+      "subject_id": "m1-024-01",
+      "subset": "cuhk",
+      "photo_relpath": "photos/m1-024-01.jpg",
+      "sketch_relpath": "sketches/m1-024-01-sz1.jpg"
+    }
+  ]
+}

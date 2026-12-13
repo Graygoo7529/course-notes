@@ -33,6 +33,8 @@ def align_face_by_eyes(
     matrix[0, 2] += output_size * 0.5 - eyes_center[0]
     matrix[1, 2] += output_size * eye_y_ratio - eyes_center[1]
 
+    if image.ndim == 3 and isinstance(border_value, int):
+        border_value = (border_value, border_value, border_value)
     warped = cv2.warpAffine(
         image,
         matrix,

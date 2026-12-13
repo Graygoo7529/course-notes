@@ -1,15 +1,15 @@
 # 《深度学习应用》期末综合考核统一实验配置
 
 [paths]
-shared_datasets_root = "D:/datasets/cufs-cufsf-v1"
-shared_models_root = "D:/models"
-processed_data_dir = "data/processed/cufs_256"
-splits_manifest = "data/splits/cufs_subject_splits.json"
+shared_datasets_root = "data/raw"
+shared_models_root = "checkpoints"
+processed_data_dir = "data/processed/cuhk_256"
+splits_manifest = "data/splits/cuhk_subject_splits.json"
 checkpoints_dir = "checkpoints"
 outputs_dir = "outputs"
 
 [data]
-dataset_name = "cufs"
+dataset_name = "cuhk_student"
 image_size = 256
 in_channels = 3
 sketch_channels = 1
@@ -25,7 +25,8 @@ base_channels = 64
 num_downs = 4
 resnet_blocks = 6
 use_attention_gate = true
-norm_type = "instance"
+# 仅控制 U-Net 和 cGAN 生成器，Res-FCN 保持原始 InstanceNorm。
+norm_type = "group"
 
 [gan]
 ndf = 64
@@ -50,8 +51,8 @@ amp_dtype = "bfloat16"
 seed = 2026
 
 [diffusion]
-base_model_id = "runwayml/stable-diffusion-v1-5"
-local_model_dir = "D:/models/runwayml--stable-diffusion-v1-5"
+base_model_id = "stable-diffusion-v1-5/stable-diffusion-v1-5"
+local_model_dir = "checkpoints/sd15"
 prompt_template = "a portrait pencil sketch in cufs_sks style, monochrome graphite line drawing, clean white paper background"
 lora_rank = 16
 lora_alpha = 16.0

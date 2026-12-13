@@ -8,7 +8,7 @@ import tomllib
 from typing import Literal
 
 AdvMode = Literal["lsgan", "bce", "hinge"]
-NormType = Literal["instance", "batch"]
+NormType = Literal["instance", "batch", "group"]
 AmpDtype = Literal["bfloat16", "float16", "float32"]
 
 
@@ -60,7 +60,7 @@ class ModelConfig:
     def __post_init__(self) -> None:
         if self.base_channels < 8 or self.num_downs < 2 or self.resnet_blocks < 1:
             raise ValueError("模型通道数、下采样层数与残差块数不满足最小结构约束")
-        if self.norm_type not in ("instance", "batch"):
+        if self.norm_type not in ("instance", "batch", "group"):
             raise ValueError(f"不支持的归一化类型: {self.norm_type}")
 
 

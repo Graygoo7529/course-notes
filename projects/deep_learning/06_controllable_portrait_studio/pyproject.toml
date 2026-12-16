@@ -1,0 +1,15 @@
+[project]
+name = "controllable-portrait-studio"
+version = "0.1.0"
+description = "自然语言引导的可编辑人像创作：绘画表示与验证"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy>=2,<3", "pillow>=11,<13"]
+
+[dependency-groups]
+dev = ["ty"]
+
+[tool.uv]
+package = false
+
+[tool.ty.src]
+include = ["probe.py", "tests"]

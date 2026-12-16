@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1220" width="1200" height="1220" role="img" aria-labelledby="title desc">
+  <title id="title">从镜头到画纸：多模型人像创作系统</title>
+  <desc id="desc">四条路线在同一帧上比较。cGAN 生成的初稿可以直接交付，也能作为扩散起点。语义分区、可切换风格和结构控制承担不同职责。虚线为待接入能力。</desc>
+  <defs>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#1c3241}
+      .h{font-size:34px;font-weight:bold}.s{font-size:17px;fill:#486275}.b{font-size:21px;font-weight:bold}
+      .section{font-size:19px;font-weight:bold;fill:#0c6864}.id{font-size:16px;font-weight:bold;fill:#086967}
+      .box{fill:white;stroke:#bdd1d7;stroke-width:1.6}.done{fill:#e1f3ee;stroke:#279182;stroke-width:1.8}
+      .lab{fill:#fff2d9;stroke:#c38631;stroke-width:1.8}.plan{fill:#f9f8ff;stroke:#8578b2;stroke-width:1.8;stroke-dasharray:7 5}
+      .flow,.future{fill:none;stroke:#456373;stroke-width:2;stroke-linejoin:round;marker-end:url(#end)}
+      .future{stroke-dasharray:6 5;stroke:#7866aa;marker-end:url(#next)}
+    </style>
+    <marker id="end" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#456373"/></marker>
+    <marker id="next" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#7866aa"/></marker>
+  </defs>
+  <rect width="1200" height="1220" fill="#f3f7f8"/>
+  <text x="44" y="56" class="h">从镜头到画纸</text>
+  <text x="45" y="91" class="s">多模型人像创作系统　/　训练、推理与交互的分工</text>
+  <rect class="done" x="701" y="39" width="22" height="18" rx="4"/><text class="s" x="733" y="54">已跑通</text>
+  <rect class="lab" x="830" y="39" width="22" height="18" rx="4"/><text class="s" x="862" y="54">样例探索</text>
+  <rect class="plan" x="977" y="39" width="22" height="18" rx="4"/><text class="s" x="1009" y="54">待接入</text>
+  <text x="45" y="141" class="section">01　输入　/　固定同一张头像，再切换路线</text>
+  <rect x="44" y="163" width="272" height="90" rx="13" class="plan"/>
+  <text x="63" y="199" class="b">本地网页 · 相机或上传</text><text x="63" y="229" class="s">授权后预览，拍摄时冻结帧</text>
+  <path class="future" d="M316 208H357"/>
+  <rect x="360" y="163" width="372" height="90" rx="13" class="box"/>
+  <text x="379" y="199" class="b">配准头像 x</text><text x="379" y="229" class="s">现有配对裁剪图；相机帧需检测与对齐</text>
+  <path class="future" d="M732 208H774"/>
+  <rect x="777" y="163" width="379" height="90" rx="13" class="plan"/>
+  <text x="797" y="199" class="b">人脸解析 U-Net → 部位掩膜</text><text x="797" y="229" class="s">发丝、眉眼、皮肤、背景 → 局部处理</text>
+  <path class="flow" d="M546 253V282H180V308"/>
+  <path class="flow" d="M546 282H460V308"/>
+  <path class="flow" d="M546 282H740V308"/>
+  <path class="flow" d="M740 282H1020V308"/>
+  <g text-anchor="middle">
+    <rect x="44" y="311" width="272" height="130" rx="14" class="done"/>
+    <text x="180" y="341" class="id">路线 1</text><text x="180" y="375" class="b">CNN · Res-FCN</text><text x="180" y="410" class="s">回归整张素描</text>
+    <rect x="324" y="311" width="272" height="130" rx="14" class="done"/>
+    <text x="460" y="341" class="id">路线 2</text><text x="460" y="375" class="b">门控 U-Net</text><text x="460" y="410" class="s">跳连保留空间细节</text>
+    <rect x="604" y="311" width="272" height="130" rx="14" class="done"/>
+    <text x="740" y="341" class="id">路线 3</text><text x="740" y="375" class="b">cGAN 生成器</text><text x="740" y="410" class="s">对抗微调后的 U-Net</text>
+    <rect x="884" y="311" width="272" height="130" rx="14" class="done"/>
+    <text x="1020" y="341" class="id">路线 4</text><text x="1020" y="375" class="b">SD · 照片重绘</text><text x="1020" y="410" class="s">由照片初始化，可挂 LoRA</text>
+  </g>
+  <path class="flow" d="M180 441V476H447"/>
+  <path class="flow" d="M460 441V471"/>
+  <path class="flow" d="M740 441V476H475"/>
+  <circle cx="460" cy="476" r="4" fill="#456373"/>
+  <path class="flow" d="M460 481V493"/>
+  <rect x="44" y="496" width="552" height="82" rx="13" class="box"/>
+  <text x="64" y="529" class="b">三路灰度稿均可直接展示</text><text x="64" y="558" class="s">非串行滤镜。PatchGAN 判别器仅在训练时使用。</text>
+  <path class="flow" d="M740 476V493"/>
+  <path class="flow" d="M1020 441V493"/>
+  <rect x="604" y="496" width="552" height="82" rx="13" class="done"/>
+  <text x="626" y="529" class="b">扩散起点二选一</text><text x="626" y="558" class="s">融合：cGAN 初稿 G(x)　 /　独立扩散：照片 x</text>
+  <text x="45" y="631" class="section">02　精修　/　初稿、文字与风格各控制什么？</text>
+  <path class="flow" d="M880 578V650"/>
+  <rect x="604" y="653" width="552" height="85" rx="13" class="done"/>
+  <text x="626" y="687" class="b">VAE 编码 → 按强度加噪一次</text><text x="626" y="716" class="s">决定从哪一档噪声开始重画，不是每步重新破坏初稿</text>
+  <rect x="44" y="653" width="523" height="85" rx="13" class="lab"/>
+  <text x="65" y="687" class="b">中文风格意图 → 可见、可改的参数</text><text x="65" y="716" class="s">预设匹配原型；可选混合初稿补色，尚未接入网页</text>
+  <path class="flow" d="M567 696H601"/>
+  <path class="flow" d="M305 738V764"/>
+  <rect x="44" y="767" width="523" height="88" rx="13" class="done"/>
+  <text x="65" y="802" class="b">文本条件 + 可切换的风格 LoRA</text><text x="65" y="832" class="s">提示词描述画法；适配器调整去噪网络的权重</text>
+  <path class="flow" d="M567 810H601"/>
+  <path class="flow" d="M880 738V764"/>
+  <rect x="604" y="767" width="552" height="187" rx="13" class="done"/>
+  <text x="626" y="803" class="b">去噪 U-Net  +  调度器</text>
+  <text x="626" y="835" class="s">预测当前潜变量中的噪声，逐步更新至更干净的状态</text>
+  <path d="M628 853H1132" stroke="#94cabb"/>
+  <text x="626" y="889" class="b">VAE 解码 → 精修人像</text><text x="626" y="921" class="s">保留彩色原图用于创作；灰度副本用于素描比较</text>
+  <rect x="44" y="884" width="523" height="70" rx="13" class="plan"/>
+  <text x="64" y="913" class="b">可选 ControlNet · 逐步空间约束</text><text x="64" y="939" class="s">从头像或初稿提取控制图，不为每种画风重训</text>
+  <path class="future" d="M567 919H584V840H601"/>
+  <text x="45" y="1006" class="section">03　交付　/　同帧对比与导出</text>
+  <rect x="44" y="1027" width="523" height="96" rx="13" class="plan"/>
+  <text x="64" y="1064" class="b">网页对照：直出稿 vs. 精修图</text><text x="64" y="1096" class="s">固定帧和种子，显示实际权重、局部放大及用时</text>
+  <rect x="604" y="1027" width="552" height="96" rx="13" class="done"/>
+  <text x="626" y="1064" class="b">各路线灰度稿 → 二值线稿 → SVG</text><text x="626" y="1096" class="s">导出 PNG 与矢量路径，保存参数和失败记录</text>
+  <path class="flow" d="M880 954V1024"/>
+  <path class="future" d="M604 1074H570"/>
+  <text x="45" y="1174" class="s">训练侧：CUHK 配对监督和对抗微调；CUHK、FS2K、APDrawing 画师稿用于风格 LoRA。</text>
+  <text x="45" y="1200" class="s">待验证：语义区域损失、风格条件生成器与控制分支。掩膜不是人脸身份保证，艺术化重绘可能改变表情。</text>
+</svg>

@@ -24,7 +24,7 @@ class Refinement:
         from diffusers import DPMSolverMultistepScheduler
 
         run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        if run["split_sha256"] != sha or run["revision"] != REVISION:
+        if run.get("split_sha256") != sha or run["revision"] != REVISION:
             raise ValueError("LoRA 的划分或底座与当前实验不符")
         self.cfg = cfg.diffusion
         self.pipe = load_pipeline(self.cfg)

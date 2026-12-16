@@ -2,7 +2,12 @@
 
 《深度学习应用》期末综合考核项目。用 CUFS 中的 **CUHK Student 188 对**照片与画师素描，训练 Res-FCN、门控 U-Net、条件 PatchGAN 和 Stable Diffusion 1.5 风格 LoRA。最后尝试把 cGAN 输出作为扩散重绘的起点，比较灰度素描、二值线稿和 SVG。
 
-- **实际数据与首轮验证结果**：[docs/02-CUHK数据与首轮实验.md](docs/02-CUHK数据与首轮实验.md)（当前进度以此为准，尚未做最终测试）
+- **整体画风切换**：[铅笔素描、透明水彩、彩色漫画与 LoRA 开关对照](docs/07-跨媒介LoRA与整体画风切换.md) · 本机生成后打开 `outputs/media/portraits/index.html`
+- **整体技术路线**：[架构、可编辑笔画的训练与局部重绘](docs/06-整体架构与可编辑笔画.md)（区分已跑通的路线、单图小实验和下一步设计）
+- **素描画笔**：[FS2K 加训对照与自然语言笔触设计](docs/05-FS2K加训与画笔控制.md)
+- **多风格实验**：[FS2K 三类与 APDrawing 的下载、核验、训练与动态切换](docs/04-FS2K与APDrawing.md)
+- **期末报告素材库**：[局部笔触、训练曲线、梯度诊断、融合原理与网页设计](docs/03-期末报告素材库.md) · [整体架构 SVG](docs/人像创作系统架构.svg)
+- **配对基线与首轮验证结果**：[docs/02-CUHK数据与首轮实验.md](docs/02-CUHK数据与首轮实验.md)（尚未做最终测试）
 - **理论与技巧设计详解**：[深度学习应用（x）：期末作业整体思路和技巧设计详解](../../../深度学习应用/深度学习应用（x）：期末作业整体思路和技巧设计详解.md)
 - **分阶段实施计划与可行性论证**：[docs/01-完整执行计划与可行性分析.md](docs/01-完整执行计划与可行性分析.md)
 
@@ -56,6 +61,21 @@ uv run --extra diffusion python scripts/evaluate.py @models --lora "$root/lora" 
 
 打开 `comparison.png` 查看固定前六人。`scores.csv` 为逐人指标，`summary.json` 记录各自分母、被过滤项与共同样本均值。每个样本目录中包含原图、画师稿、各模型灰度图、`*_binary.png` 与 `.svg`，扩散结果另存 `*_native.png`。不把被过滤的占位图计入统计。脚本面向已配准的配对数据，不对任意生活照自动做人脸定位。
 
+## 从首轮结果重建报告素材
+
+```powershell
+# 本机首轮目录为 outputs/pilot；上文复现则使用 outputs/repro
+uv run python scripts/report_materials.py --pilot "$root" --gradients
+```
+
+输出在 `outputs/report/`。省略 `--gradients` 只用验证输出和训练日志重建局部图、曲线与像素统计，不回传梯度。仓库跟踪笔记、结构图和生成脚本；训练图像、结果图和模型权重仅在本机，复制文档时请一并保留所需的相对图片路径。
+
+只需完成 CUHK 数据准备，即可用 CPU 复现[从位图拟合 192 笔的教学实验](docs/06-整体架构与可编辑笔画.md)。使用新目录，它不修改模型权重：
+
+```powershell
+uv run python scripts/fit_strokes.py --device cpu --out outputs/report/stroke-fit-repro
+```
+
 ## 目录与模块架构
 
 ```text
@@ -63,15 +83,17 @@ uv run --extra diffusion python scripts/evaluate.py @models --lora "$root/lora" 
 ├── configs/
 │   └── default.toml                     # 统一数据路径、模型结构、GAN/LoRA/融合与矢量化超参数
 ├── docs/
-│   └── 01-完整执行计划与可行性分析.md    # 六阶段路线图、显存耗时测算与评分点对齐表
+│   └── 01～07 与架构 SVG                 # 原计划、实测、报告素材、风格实验和整体方案
 ├── src/face_sketch/
 │   ├── config.py                        # 强类型不可变实验配置契约
 │   ├── data/
 │   │   ├── cuhk.py                      # 识别文件名、清理扫描边缘、配对 Dataset
+│   │   ├── styles.py                    # 读取 FS2K 与 APDrawing 作者存档
 │   │   ├── splits.py                    # 按人物身份 ID 分层防泄漏划分与清单校验
 │   │   └── transforms.py                # 双眼水平相似变换配准与照片/素描同种子同步增强
 │   ├── experiment.py                    # 训练、验证与权重重载的共用约定
 │   ├── diffusion.py                     # 底座版本和校验值、图生图构图
+│   ├── media.py                         # 合成彩稿、分媒介起稿及适配器对照
 │   ├── models/
 │   │   ├── cnn_baseline.py              # 算子一：无跳连 Res-FCN 全卷积编码-残差-解码器
 │   │   ├── gated_unet.py                # 算子二/三生成器：可开关注意力门控跳跃连接 U-Net
@@ -87,8 +109,11 @@ uv run --extra diffusion python scripts/evaluate.py @models --lora "$root/lora" 
 │       └── vectorize.py                 # 局部自适应连通去噪二值化 + 三次贝塞尔曲线拟合导出 SVG
 ├── scripts/
 │   ├── check_env.py                     # 小规模 GPU 运算及 SVG 自检，不代表正式训练
-│   ├── prepare_dataset.py / prepare_sd.py
+│   ├── prepare_dataset.py / prepare_sd.py / prepare_media.py
 │   ├── train.py / train_sd_lora.py
+│   ├── audit_styles.py / compare_styles.py / style_gallery.html
+│   ├── report_materials.py
+│   ├── fit_strokes.py                   # 从训练画稿的眉眼局部拟合可编辑线段
 │   └── evaluate.py
 └── tests/                               # 核心数据流、算子形状梯度与矢量化契约测试
 ```

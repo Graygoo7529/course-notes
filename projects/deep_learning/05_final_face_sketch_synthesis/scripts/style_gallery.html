@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人像画室 · 整体画风与 LoRA 对照</title>
+<style>
+* { box-sizing: border-box }
+body {
+  --paper:var(--delta-surface,#fff); --ink:var(--delta-fg,#18272a);
+  --dim:var(--delta-muted,#5b686e); --edge:var(--delta-border,#d9ddda);
+  --teal:var(--delta-accent,#096a68);
+  margin:0; color:var(--ink); background:var(--delta-bg,#f7f6f2);
+  font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;
+}
+main { max-width:920px; margin:auto; padding:clamp(12px,3vw,26px) }
+h1 { font-size:clamp(20px,4vw,29px); margin:3px 0 0 }
+h2 { font-size:16px; margin:0 }
+small, p { margin:0; color:var(--dim); font-size:12px }
+.kicker { font:600 11px monospace; letter-spacing:.12em; color:var(--teal) }
+.bar, nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.bar { justify-content:space-between }
+button {
+  padding:5px 10px; background:var(--paper); border:1px solid var(--edge); border-radius:8px;
+  cursor:pointer; color:inherit; font:inherit; font-size:13px;
+}
+button[aria-pressed=true], button:hover { border-color:var(--teal); color:var(--teal) }
+button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--teal); font-weight:600 }
+button:focus-visible, input:focus-visible { outline:2px solid var(--teal); outline-offset:2px }
+img { width:100%; height:100%; display:block; object-fit:cover; border-radius:inherit }
+#people button { padding:2px; width:39px; height:46px }
+#styles { display:grid; gap:9px; margin:17px 0 10px; grid-template-columns:repeat(var(--count),1fr) }
+#styles button { padding:4px; border-radius:11px; min-width:0 }
+.frame { border-radius:7px; background:var(--paper); aspect-ratio:4/5; overflow:hidden; position:relative }
+.caption { padding:6px 0 3px; font-size:clamp(12px,2vw,15px) }
+.empty { display:grid; place-content:center; height:100%; color:var(--dim); font-size:12px; text-align:center }
+#pencils { margin:8px 0; gap:5px }
+#pencils:empty { display:none }
+section { background:var(--paper); border:1px solid var(--edge); padding:14px; margin-top:16px; border-radius:14px }
+#inspect { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:18px; align-items:center }
+#split { position:relative; isolation:isolate; background:var(--delta-bg,#eff1f1) }
+#split>div { position:absolute; inset:0 }
+#split #line { left:50%; width:2px; background:white; box-shadow:0 0 5px #0006 }
+#line::after {
+  content:"↔"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  display:grid; place-items:center; width:28px; height:28px; background:white; border-radius:50%; color:#122;
+}
+#split input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:ew-resize }
+#split:focus-within { outline:2px solid var(--teal) }
+label { font-size:12px; color:var(--dim) }
+#sources { margin:12px 0 8px; gap:5px }
+#sources button { padding:5px 8px }
+#sides { margin:5px 0; font-size:12px }
+#sides strong { color:var(--teal) }
+.stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; border-block:1px solid var(--edge); margin:12px 0; padding:12px 0 }
+.stats b { font:600 15px monospace; display:block; overflow-wrap:anywhere }
+details { margin-top:10px; font-size:12px }
+summary { cursor:pointer }
+code { display:block; white-space:normal; overflow-wrap:anywhere; padding-block:6px; color:var(--dim) }
+footer { margin-top:12px }
+[hidden] { display:none!important }
+@media (max-width:560px) {
+  #inspect { grid-template-columns:1fr; gap:10px }
+  #styles { gap:5px }
+  .stats { grid-template-columns:repeat(4,1fr) }
+  .stats b { font-size:12px }
+  #people { margin-top:5px }
+  section { padding:10px }
+}
+</style>
+<main>
+  <div class="bar">
+    <div><div class="kicker">PORTRAIT STUDIES　/　07</div>
+      <h1>同一张脸，换一种画法</h1><small>CUHK 验证集 · 本机推理结果回放</small>
+    </div>
+    <nav id="people" aria-label="验证人物"></nav>
+  </div>
+  <div id="styles" aria-label="整体画风"></div>
+  <div class="bar"><nav id="pencils" aria-label="黑白画法"></nav><small id="subject"></small></div>
+  <section id="inspect">
+    <div>
+      <div class="frame" id="split">
+        <div id="right"></div><div id="left"></div><div id="line"></div>
+        <input type="range" id="drag" aria-label="左侧图像显示百分比" value="50" min="0" max="100">
+      </div>
+      <div id="sides" class="bar"><span id="before"></span><strong id="after"></strong></div>
+    </div>
+    <div>
+      <h2 id="heading"></h2>
+      <nav id="sources" aria-label="左侧对照"></nav>
+      <p id="note" aria-live="polite"></p>
+      <div class="stats">
+        <div><label>LoRA</label><b id="adapter"></b></div>
+        <div><label>适配权重</label><b id="weight"></b></div>
+        <div><label>重绘强度</label><b id="strength"></b></div>
+        <div><label>随机种子</label><b id="seed"></b></div>
+      </div>
+      <p id="recipe"></p>
+      <details><summary>查看实际提示词与参数</summary><code id="prompt"></code><p id="settings"></p></details>
+    </div>
+  </section>
+  <footer><p id="status"></p><p>水彩和彩漫 LoRA 使用本地 SD 1.5 合成参考稿训练。这里的背景处理只针对蓝底头像，未启用 ControlNet。</p></footer>
+</main>
+<script type="application/json" id="data">__RUN_JSON__</script>
+<script>
+const $ = id => document.getElementById(id);
+const run = JSON.parse($("data").textContent);
+const names = { pencil:"铅笔素描", watercolor:"透明水彩", comic:"彩色漫画" };
+const sub = { "fs2k-0":"留白", "fs2k-1":"排线", "fs2k-2":"明暗", apdrawing:"黑白肖像", cuhk:"CUHK" };
+const desc = {
+  pencil:"从灰度 cGAN 初稿出发。切换黑白画法时，保持初稿、提示词和随机种子不变。",
+  watercolor:"从照片和结构稿保留明暗，起稿时加入蓝红湿色块。留意发际线、肤色和纸上的晕染。",
+  comic:"在初稿中加入黄底与深色轮廓，再生成平涂和墨线。留意眉眼、唇色和发型是否走样。"
+};
+const on = run.renders.filter(r => r.adapter);
+const media = Object.keys(names).filter(m => on.some(r => r.medium===m));
+const pencils = on.filter(r => r.medium==="pencil");
+let person=0, medium=media.includes("watercolor") ? "watercolor" : media[0], pencil=pencils[0], source=2;
+const selected = m => m==="pencil" ? pencil : on.find(r => r.medium===m);
+const available = key => !run.filtered.some(f => f.id===run.ids[person] && f.style===key);
+function picture(key, title) {
+  const img = new Image();
+  img.src = run.pics ? run.pics[person][key] : `${run.ids[person]}/${key}.png`;
+  img.alt = title;
+  return img;
+}
+function display(node,key,title) {
+  if (available(key)) node.replaceChildren(picture(key,title));
+  else {
+    const message = document.createElement("span");
+    message.className = "empty";
+    message.textContent = "已过滤 · 无成图";
+    node.replaceChildren(message);
+  }
+}
+function button(parent,label,active,action) {
+  const b=document.createElement("button");
+  b.setAttribute("aria-pressed",String(active));
+  b.setAttribute("aria-label",label);
+  b.textContent=label;
+  b.onclick=()=>{ action(); draw(); };
+  $(parent).append(b);
+  return b;
+}
+function slide() {
+  const pos=$("drag").value;
+  $("left").style.clipPath=`inset(0 ${100-pos}% 0 0)`;
+  $("line").style.left=pos+"%";
+}
+function draw() {
+  for (const id of ["people","styles","pencils","sources"]) $(id).replaceChildren();
+  run.ids.forEach((id,i)=>{
+    const b=button("people",id,i===person,()=>person=i);
+    const img=new Image();
+    img.src=run.pics ? run.pics[i].Photo : `${id}/Photo.png`;
+    img.alt=id;
+    b.replaceChildren(img);
+  });
+  $("styles").style.setProperty("--count",media.length);
+  for (const m of media) {
+    const b=button("styles",names[m],medium===m,()=>medium=m);
+    const pic=document.createElement("div"), text=document.createElement("div");
+    pic.className="frame"; text.className="caption"; text.textContent=names[m];
+    display(pic,selected(m).label,names[m]);
+    b.replaceChildren(pic,text);
+  }
+  if (pencils.length>1) for (const p of pencils) {
+    button("pencils","素描 · "+(sub[p.label]||p.label),medium==="pencil" && pencil===p,
+           ()=>{pencil=p; medium="pencil"});
+  }
+  const item=selected(medium);
+  const choices=[["原照","Photo"],["起稿",medium==="pencil"?"cGAN":"Initial-"+medium],["关闭 LoRA","SD-"+medium]];
+  choices.forEach(([label,key],i)=>button("sources",label,i===source,()=>source=i));
+  const [label,key]=choices[source], ok=available(item.label) && available(key);
+  $("left").hidden=$("line").hidden=$("drag").hidden=!ok;
+  display($("right"),item.label,names[medium]);
+  display($("left"),key,label);
+  $("before").textContent=ok?"左 · "+label:"";
+  $("after").textContent=ok?"右 · 开启 LoRA":"";
+  $("note").textContent=ok ? (source===2 ? "拖动分界线。左右只有 LoRA 开关不同，可直接看适配器的贡献。" :
+      "拖动分界线查看整体变化。这里同时包含起稿或扩散的影响。") :
+      "这次推理有一项被过滤，不用其他设置的结果补图。可切换人物或对照。";
+  $("heading").textContent=names[medium]+" · 分步对照";
+  $("subject").textContent=run.ids[person];
+  $("adapter").textContent=item.adapter;
+  for (const key of ["weight","strength","seed"]) $(key).textContent=run[key];
+  $("recipe").textContent=desc[medium];
+  $("prompt").textContent=item.prompt+" / Negative: "+(run.negative_prompt||"—");
+  $("settings").textContent=`SD 1.5 · ${run.scheduler} · ${run.steps} 步 · CFG ${run.guidance_scale}`;
+  $("status").textContent=`${run.ids.length} 位验证人物 · ${run.ids.length*run.renders.length} 次重绘 · ${run.filtered.length} 项被过滤。`;
+  slide();
+}
+$("drag").oninput=slide;
+draw();
+</script>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>纸上 · 实时人像画室</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<main>
+  <header class="row">
+    <div class="brand">
+      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="#ce502f"/>
+        <path d="M10 18C14 12 30 4 27 12S7 31 11 31C14 31 28 16 30 19S19 30 21 31L30 28" fill="none" stroke="white" stroke-linecap="round" stroke-width="2.6"/>
+      </svg>
+      <div><h1>纸上 <span>人像画室</span></h1><div class="caps">PORTRAIT CAMERA　/　06</div></div>
+    </div>
+    <div class="privacy"><i></i>本机处理 · 不上传</div>
+  </header>
+
+  <div class="layout">
+    <section aria-label="取景与定格">
+      <div class="stage">
+        <video id="video" muted playsinline hidden></video>
+        <canvas id="screen" width="384" height="480" aria-label="风格化取景画面"></canvas>
+        <div class="hud">
+          <span id="state" role="status">示例</span>
+          <button id="compare" aria-pressed="false">对比原图</button>
+        </div>
+        <div class="caption"><span id="look"></span><span id="fps"></span></div>
+      </div>
+      <div class="tools">
+        <button id="camera" class="primary">
+          <svg viewBox="0 0 24 24"><path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>打开相机</span>
+        </button>
+        <button id="capture">留一版</button>
+        <button id="upload">选照片</button>
+        <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <p role="alert" id="notice" hidden></p>
+    </section>
+
+    <aside>
+      <section class="card recipes">
+        <div class="row"><h2>选画法</h2><button class="text" id="undo" disabled>↶ 撤销调节</button></div>
+        <div class="styles" id="styles"></div>
+        <div class="row">
+          <label for="power">画风强度</label><output id="amount" for="power"></output>
+        </div>
+        <input id="power" type="range" min="0" max="100" step="1" value="88">
+      </section>
+      <section class="card chat">
+        <div class="row"><h2>和画室说</h2><span class="tag">本地短指令</span></div>
+        <div id="messages" role="log" aria-label="对话"></div>
+        <nav id="chips" aria-label="推荐指令"></nav>
+        <form id="chat">
+          <input id="prompt" aria-label="绘画指令" maxlength="80" placeholder="试试「换成彩漫，颜色更浓」" autocomplete="off">
+          <button class="primary" type="submit" aria-label="发送">
+            <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+          </button>
+        </form>
+      </section>
+    </aside>
+  </div>
+  <section class="card prints">
+    <div class="row">
+      <h2>定格作品 <span id="counter">0 / 8</span></h2>
+      <div class="row"><button id="sample" class="text">回到示例</button><button id="download">保存 PNG</button></div>
+    </div>
+    <div id="strip" aria-label="本页作品"></div>
+    <div class="row">
+      <p id="hint">定格后可继续改画法。只保留最近 8 版，关闭页面即清空。</p>
+      <button class="text" id="clear" hidden>清空作品</button>
+    </div>
+  </section>
+  <footer>
+    <p>全图实时预览 · Canvas 算法，非扩散推理。取景居中裁成 4:5，摄像头画面左右镜像。</p>
+    <p>仅点击「打开相机」时请求视频权限。定格、切换来源或离开页面会关闭摄像头。</p>
+  </footer>
+</main>
+<script src="sample.js"></script>
+<script src="renderer.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

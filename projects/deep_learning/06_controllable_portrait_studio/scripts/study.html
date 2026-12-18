@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画稿里的形与线 · 侧发实验与训练记录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--delta-bg,#f5f4ef);color:var(--delta-fg,#243932);font:15px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1070px;padding:24px clamp(14px,4vw,44px) 64px;margin:auto}h1,h2{font-family:"Songti SC",SimSun,serif;line-height:1.35;margin:12px 0}
+h1{font-size:clamp(28px,5vw,46px)}h2{font-size:25px}p{max-width:51em}small,.muted,figcaption{color:var(--delta-muted,#536760);font-size:13px}
+section{margin:30px 0;border-top:1px solid var(--delta-border,#cccfc7);padding-top:22px}
+.index{color:var(--delta-accent,#136f60);font-weight:700;letter-spacing:.09em;font-size:13px}
+.bar,.options{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+button,select{border:1px solid var(--delta-border,#c4cdc6);border-radius:6px;background:var(--delta-surface,#fff);color:inherit;padding:8px 11px;cursor:pointer;font:inherit;font-size:14px}
+button[aria-pressed=true]{background:#15665b;color:white;border-color:#15665b}button:disabled{opacity:.4;cursor:default}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}figure{margin:0;min-width:0}figure img,.blank{display:block;width:100%;aspect-ratio:4/5;background:#fff;border-radius:4px}
+.blank{display:grid;place-items:center;background:var(--delta-surface,#e7e5df);color:var(--delta-muted,#536760)}
+figcaption{padding:4px 0;text-align:center}#note{min-height:26px}
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:24px}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 4px;border-bottom:1px solid var(--delta-border,#d9dad2);text-align:right}td:first-child,th:first-child{text-align:left}
+.charts{width:100%;display:block;min-width:750px}.scroll{overflow:auto}h3{margin-bottom:8px;font-size:17px}
+@media(max-width:760px){#grid{grid-template-columns:repeat(2,1fr)}.tables{grid-template-columns:1fr;gap:10px}select{max-width:100%}section{margin-top:22px}}
+</style>
+<main>
+<div class="index">可控人像画室　/　实验札记 14</div>
+<h1>画稿里的形与线</h1>
+<p>给模型同一句话、同一张素描和同一块可改区域，只把侧发草稿从直线换成波浪。成图会跟着弯吗？再把一条线拆成短线，怎样才能把它们接回去，又不丢掉原来的轻重？</p>
+<section>
+<div class="index">01　形状　/　自动起稿与局部扩散</div>
+<h2>先看人像，再看引导线</h2>
+<div class="bar">
+<select id="subject" aria-label="验证人物"></select>
+<button id="next">下一位 →</button>
+<button id="seed">种子 42</button>
+</div>
+<div class="options"><button id="result" aria-pressed="true">看生成结果</button><button id="draft" aria-pressed="false">看草稿与允许区</button></div>
+<div id="grid"></div><p id="note" aria-live="polite"></p>
+<p class="muted" id="counts"></p>
+<p>允许区可覆盖耳朵和原背景的一部分，保留照片解析出的脸部、衣领、颈部以及原稿锁区。左侧的输入是生成的素描，不是照片。试切到 m-063-01 看耳侧露白、m-082-01 看发尾与肩线的相接。m1-011-01 的第二组保留了过滤空位。</p>
+<p id="outcome"></p>
+<details><summary>如何读“位移响应”？</summary><p>逐行比较两侧发束暗部重心。把成图里“波浪减直发”的横向位移投影到草稿的相应位移上。1 表示投影幅度与草稿相同，0 表示无同向分量；可以大于 1。它不是发型正确率，也不评价接缝与美感。</p></details>
+</section>
+<section>
+<div class="index">02　训练　/　历史课程基线与本轮重训</div>
+<h2>看训练过程，也看最终执行</h2>
+<div class="scroll"><img class="charts" alt="六张图：三种结构稿的验证指标、对抗损失、LoRA 噪声损失和 StrokeNet 验证误差" src="data:image/png;base64,__CURVES__"></div>
+<p class="muted">前四图来自 05 已保存的训练日志。cGAN 从门控 U-Net 继续训练 24 轮，横轴是各阶段自己的轮次。LoRA 每 50 步分组取均值，不能用噪声损失推断画风质量。后两图是这次 StrokeNet 四组重训，按三个初始化求均值，每 200 步记录软选择结果。小屏可横向滚动。</p>
+<div class="tables">
+<div><h3>成图监督还是差值监督？</h3><table id="strokes"><thead><tr><th>训练组</th><th>原宽</th><th>改宽后</th><th>响应</th></tr></thead></table>
+<p class="muted">256 个合成验证块。最终按硬选择重画；改宽后与响应均使用训练未见的 0.80、1.10 倍。直接监督差值没有稳定赢过监督编辑后的画面。</p></div>
+<div><h3>连成一笔，如何保留粗细？</h3><table id="paths"><thead><tr><th>连接方式</th><th>原宽</th><th>响应</th><th>覆盖不足</th></tr></thead></table>
+<p class="muted">另 96 个场景，固定旧版编辑组和已拟合短线。保留每段笔宽、墨量有利于响应；再保留接头已有叠墨更接近原稿。不是同一组评测，不能直接横比两表。</p></div>
+</div>
+<p>灰度误差越小越好。响应误差比较前后变化量，覆盖不足是缩细后中心线墨迹偏弱的几何代理。所有图均为开发或验证结果，尚未做人工盲评，未使用正式测试人像。</p>
+<div class="scroll"><img class="charts" alt="三组已知真值的短线连接实验：平行发束、交叉、浅墨交叉" src="data:image/png;base64,__PATHS__"></div>
+<p class="muted">种子 42，按生成顺序各取第一块平行、交叉、浅墨交叉，展示缩细 35%。表中的响应误差另用 0.80 和 1.10 倍评价。注意最后一行：如果上游漏掉了整段浅线，改进接头也不能把它补回来。</p>
+</section>
+</main>
+<script>
+const data=__STUDY__;
+const $=id=>document.getElementById(id);
+let trial=0, drafts=false;
+const frames=data.frames;
+frames.forEach((r,i)=>$('subject').add(new Option(`${r.frame} · ${r.group==='other'?'扩展验证':'开发'}${r.reason?' · 暂停':''}`,i)));
+function render(){
+  const r=frames[+$('subject').value], t=r.trials[trial];
+  $('draft').disabled=!t;
+  $('seed').disabled=!t||drafts;
+  $('seed').textContent=t?`种子 ${t.seed} ⇄`:'未生成';
+  $('draft').setAttribute('aria-pressed',String(drafts&&!!t));
+  $('result').setAttribute('aria-pressed',String(!drafts||!t));
+  const src=!t?[r.base]:[r.base,...(drafts?r.guides:t.images)];
+  const labels=drafts?['原始素描','白色允许修改','直发草稿','波浪草稿']:['原始素描','无草稿','直发引导','波浪引导'];
+  $('grid').replaceChildren();
+  src.forEach((uri,i)=>{
+    const f=document.createElement('figure'),c=document.createElement('figcaption');
+    const pic=document.createElement(uri?'img':'div');
+    if(uri){pic.src=uri;pic.alt=labels[i]}else{pic.className='blank';pic.textContent='已过滤，不补抽'}
+    c.textContent=labels[i];f.append(pic,c);$('grid').append(f)
+  });
+  $('note').textContent=r.reason || (drafts?'两张草稿共用同一允许区；切换种子不改变草稿。':t.response==null?'本组不能计算配对响应。':`侧发位移响应 ${t.response.toFixed(3)}　·　同一人物，两侧合计`);
+}
+$('subject').onchange=render;
+$('next').onclick=()=>{$('subject').value=(+$('subject').value+1)%frames.length;render()};
+$('seed').onclick=()=>{trial=1-trial;render()};
+for(const id of ['result','draft'])$(id).onclick=()=>{drafts=id==='draft';render()};
+const trials=frames.flatMap(r=>r.trials);
+$('counts').textContent=`${frames.length} 位验证人物 · ${frames.filter(r=>r.reason).length} 位因已有较多侧发暂停 · ${trials.flatMap(t=>t.images).filter(Boolean).length}/${trials.length*3} 次出图 · ${trials.filter(t=>t.response!=null).length} 组有效配对`;
+const v=data.other;
+$('outcome').textContent=v.paired?`没有参加上轮手工画轮廓的 ${v.people} 人中，${v.paired_people} 人有可比结果。按人物等权平均，原本明亮的下颌两侧变深的比例为无草稿 ${v.plain.toFixed(2)}%、直发 ${v.straight.toFixed(2)}%、波浪 ${v.wave.toFixed(2)}%。${v.paired} 组有效对照的位移响应按人平均为 ${v.response.toFixed(3)}。这个量只看侧发是否跟随草稿弯曲，不评价自然度。`:'扩展组无可比较的配对。';
+for(const key of ['strokes','paths']){
+  const body=$(key).createTBody();
+  data[key].forEach(row=>{const tr=body.insertRow();row.forEach((v,i)=>tr.insertCell().textContent=!i?v:key==='paths'&&i===3?v.toFixed(2)+'%':v.toFixed(3))})
+}
+render();
+</script></html>

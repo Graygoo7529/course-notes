@@ -4,7 +4,8 @@ import unittest
 
 import numpy as np
 
-from probe import Stroke, render, run, scale_width, write_region
+from portrait_studio.drawing import Stroke, render, scale_width, write_region
+from probe import run
 
 
 class ProbeTest(unittest.TestCase):

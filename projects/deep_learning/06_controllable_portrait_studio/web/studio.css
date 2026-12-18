@@ -1,0 +1,101 @@
+* { box-sizing: border-box }
+:root {
+  --ink: var(--delta-fg, #212724);
+  --quiet: var(--delta-muted, #656961);
+  --line: var(--delta-border, #deddd4);
+  --paper: var(--delta-surface, #fffefa);
+  --ground: var(--delta-bg, #f5f4ed);
+  --mark: #ba4528;
+  --wash: color-mix(in srgb, var(--paper) 90%, var(--mark));
+}
+[data-delta-theme=dark] { --mark: #ff9773 }
+body {
+  margin: 0; color: var(--ink); background: var(--ground);
+  font: 14px/1.55 system-ui, "Microsoft YaHei", sans-serif;
+}
+main { max-width: 1010px; padding: clamp(12px, 3vw, 28px); margin: auto }
+.row, .brand, button, .privacy { display: flex; align-items: center; gap: 10px }
+.row { justify-content: space-between; flex-wrap: wrap }
+h1,h2,p { margin: 0 }
+h1 { font: 700 23px/1.25 "Songti SC", SimSun, serif; letter-spacing: .04em }
+h1 span { font: 500 14px system-ui; vertical-align: 2px }
+h2 { font-size: 16px; letter-spacing: .025em }
+.caps { font: 10px/1.65 monospace; color: var(--quiet); letter-spacing: .13em }
+.privacy, p, #counter, .tag { color: var(--quiet); font-size: 12px; font-weight: 400 }
+.privacy { gap: 6px }
+.privacy i { width: 7px; height: 7px; border-radius: 50%; background: var(--delta-success, #387c60) }
+button, input { font: inherit; color: inherit; min-width: 0 }
+button {
+  cursor: pointer; justify-content: center; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 13px; white-space: nowrap; font-weight: 520;
+}
+button:hover:not(:disabled), button[aria-pressed=true] { border-color: var(--mark); color: var(--mark) }
+button:disabled { cursor: default; opacity: .45 }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--delta-accent, #209889); outline-offset: 2px }
+button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
+.primary { background: #bf4728; border-color: transparent; color: white }
+.primary:hover:not(:disabled) { color: white; background: #9e3219 }
+.text { font-size: 12px; padding: 4px; border: none; background: none; color: var(--quiet) }
+.layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(295px, 1fr); gap: 18px; margin: 18px 0 }
+.stage { position: relative; border-radius: 20px; overflow: hidden; background: #eae7de; box-shadow: 0 2px 8px #201f1710 }
+canvas { display: block; width: 100%; height: auto }
+.hud, .caption {
+  position: absolute; display: flex; align-items: center; justify-content: space-between;
+  left: 14px; right: 14px; color: white; font-size: 12px;
+}
+.hud { top: 14px }
+.hud > *, .caption span:not(:empty) { color: white; background: #171c1cba; border-radius: 18px; padding: 6px 12px; backdrop-filter: blur(8px) }
+.hud button { border: 1px solid #ffffff66 }
+.hud button[aria-pressed=true], .hud button:hover:not(:disabled) { background: #fff9ef; color: #20221e; border-color: #fff }
+#state.live::before { content: "●"; color: #83edbd; margin-right: 7px }
+.caption { bottom: 14px; pointer-events: none }
+#fps { font: 12px monospace }
+.tools { display: grid; grid-template-columns: 1.38fr 1fr 1fr; gap: 8px; margin-top: 12px }
+.tools button { padding: 10px 4px; gap: 6px }
+#notice { margin-top: 8px; color: var(--mark) }
+aside, .chat { display: flex; flex-direction: column; min-width: 0; gap: 14px }
+.card { border: 1px solid var(--line); background: var(--paper); border-radius: 18px; padding: clamp(13px, 2vw, 20px) }
+.styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 12px 0 14px }
+.styles button, #strip button { display: block; padding: 3px; font-size: 12px; min-width: 0 }
+.styles canvas { border-radius: 7px; aspect-ratio: 1.24; margin-bottom: 4px }
+.styles [aria-pressed=true], #strip [aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--mark); background: var(--wash) }
+.recipes label, output { font-size: 13px }
+output { font-weight: 650; color: var(--mark); font-variant-numeric: tabular-nums }
+input[type=range] { margin: 9px 0 0; display: block; width: 100%; accent-color: var(--mark) }
+.tag { font-size: 11px; border-radius: 5px; background: var(--ground); padding: 3px 8px }
+.chat { flex: 1; gap: 10px }
+#messages { flex: 1 1 115px; min-height: 94px; max-height: 220px; overflow: auto; padding-right: 3px }
+.bubble { font-size: 13px; max-width: 93%; width: fit-content; margin: 6px 0; padding: 9px 12px; border-radius: 12px 12px 12px 2px; background: var(--ground); overflow-wrap: anywhere }
+.bubble.user { margin-left: auto; background: var(--ink); color: var(--paper); border-radius: 12px 12px 2px }
+#chips { display: flex; flex-wrap: wrap; gap: 6px }
+#chips button { font-size: 12px; border-radius: 16px; padding: 5px 9px; color: var(--mark); background: var(--wash); border-color: transparent }
+#chips button:hover { border-color: var(--mark) }
+form { display: flex; align-items: center; gap: 5px; padding: 5px; border-radius: 13px; border: 1px solid var(--line) }
+form input { flex: 1; border: none; background: none; padding: 6px; font-size: 13px }
+form button { padding: 9px }
+#counter { margin-left: 5px }
+#download { font-size: 13px; padding: 6px 12px }
+#strip { display: flex; overflow-x: auto; gap: 7px; margin: 9px 0 }
+#strip:empty { margin: 0 0 7px }
+#strip button { flex: 0 0 74px }
+#strip canvas { border-radius: 6px; margin-bottom: 3px }
+footer { padding: 13px 2px }
+[hidden] { display: none !important }
+@media(max-width: 710px) {
+  main { max-width: 560px; padding: 12px }
+  .layout { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 }
+  .stage { max-width: min(100%, 41vh); margin: auto; border-radius: 15px }
+  .tools { margin: 8px 0 0 }
+  .hud, .caption { left: 8px; right: 8px }
+  .hud { top: 8px }
+  .caption { bottom: 8px }
+  .chat { order: -1 }
+  #messages { flex-basis: auto; min-height: 0; max-height: 84px }
+  #messages .bubble:not(:last-child) { display: none }
+  #messages .bubble { margin: 0; max-width: 100% }
+  aside, .chat { gap: 8px }
+  .brand { gap: 7px }
+  .privacy { font-size: 11px }
+  .styles canvas { max-height: 68px; object-fit: cover }
+  .prints .row { gap: 6px }
+}

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一句话，先改变草稿</title>
+<style>
+*{box-sizing:border-box} body{margin:0;color:var(--delta-fg,#203638);background:var(--delta-bg,#faf9f5);
+font:15px/1.75 system-ui,"Microsoft YaHei",sans-serif;--ink:var(--delta-accent,#126b60);--dim:var(--delta-muted,#526363);--rule:var(--delta-border,#d6d9d4)}
+main{max-width:1240px;margin:auto;padding:clamp(14px,3vw,42px)}
+header{border-top:3px solid var(--ink);padding-top:14px}
+small{font:bold 12px monospace;letter-spacing:.1em;color:var(--ink)}
+h1{font:600 clamp(26px,4vw,40px)/1.4 Georgia,"SimSun",serif;margin:10px 0}
+p{margin:6px 0;color:var(--dim)}
+nav,section{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+nav{padding:16px 0;border-bottom:1px solid var(--rule)}
+section{margin:12px 0}
+button,select{font:inherit;font-size:14px;color:inherit;padding:6px 10px;background:var(--delta-surface,#fff);border-radius:6px;border:1px solid var(--rule);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--delta-bg,white);border-color:var(--ink)}
+button:disabled{opacity:.42;cursor:not-allowed}button:hover:enabled,select:hover{border-color:var(--ink)}
+label,section span{color:var(--dim);font-size:13px}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:18px}
+figure{margin:0}img,.missing{width:100%;aspect-ratio:4/5;display:block;object-fit:contain;border-radius:4px;background:#f1efe9}
+.missing{display:grid;place-items:center;text-align:center;color:#8d4130}
+figcaption{font-size:13px;margin-top:6px;text-align:center}
+.sketch figcaption{color:var(--ink);font-weight:bold}
+article{padding:14px 0 8px;margin-top:15px;border-block:1px solid var(--rule)}
+#sentence{font-size:17px;color:var(--ink);font-weight:600}
+footer{margin-top:18px;font-size:13px;color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:800px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure:first-child{grid-column:1/-1;width:min(45%,180px);justify-self:center}
+section{gap:6px}section span{width:100%}button,select{padding:6px 8px}#sentence{font-size:15px}}
+</style>
+<main>
+<header><small>16 / VISUAL IR　·　可控人像画室</small>
+<h1>一句话，先改变草稿</h1>
+<p>左边保留齐下巴直发作参照，右边换一条中文要求。先比较两张草稿，再看模型跟着改了多少。</p></header>
+<nav>
+<label>验证人物 <select id="subject" aria-label="验证人物"></select></label>
+<label>种子 <select id="seed" aria-label="扩散种子"><option>42</option><option>1024</option></select></label>
+<button id="reset">回到五列图例</button>
+</nav>
+<div id="controls">
+<section id="length"><span>发尾位置</span><button value="long">下巴</button><button value="short">唇线</button></section>
+<section id="bend"><span>弯曲安排</span>
+<button value="straight">直发</button><button value="soft">轻微波浪</button>
+<button value="wave">明显波浪</button><button value="late">耳下开始明显波浪</button></section>
+</div>
+<article aria-live="polite"><div id="sentence"></div><p id="geometry"></p></article>
+<div id="grid"></div>
+<footer>离线实验回放 · 不是浏览器实时生图。15 人 × 7 种结构 × 2 个种子，210 次推理中 3 张被过滤，另有 4 人不适合短发延长。唇线长度不开放耳下起弯。数字是设计参考，不是成图发梢的精确坐标。<br>
+所有组共用同一英文提示词、SD 1.5 与 FS2K-1 LoRA；同一人共用允许区和锁区。切换种子不重新设计草稿。</footer>
+</main>
+<script>
+const data=__GALLERY__;
+const el=id=>document.getElementById(id);
+const subject=el('subject'),seed=el('seed'),grid=el('grid');
+const examples=['m-024-01','m-082-01','m-063-01'];
+for(const id of new Set([...examples,...Object.keys(data.people)])){
+  const note=examples.includes(id)?' · 图例':data.people[id].rejected?' · 暂停':'';
+  subject.add(new Option(id+note,id));
+}
+let lengthKey='long',bend='wave';
+function tile(label,url,sketch=false){
+  const figure=document.createElement('figure'),caption=document.createElement('figcaption');
+  if(sketch)figure.className='sketch';
+  const part=document.createElement(url?'img':'div');
+  if(url){part.src=url;part.alt=label}else{part.className='missing';part.textContent='已过滤 · 未补抽'}
+  caption.textContent=label;
+  figure.append(part,caption);
+  grid.append(figure);
+}
+function render(){
+  const item=data.people[subject.value];
+  grid.replaceChildren();
+  tile('原始素描',item.base);
+  el('controls').hidden=seed.disabled=!!item.rejected;
+  if(item.rejected){
+    el('sentence').textContent='暂停提案';
+    el('geometry').textContent=item.rejected;
+    return;
+  }
+  const short=lengthKey==='short';
+  if(short && bend==='late')bend='wave';
+  for(const button of document.querySelectorAll('section button')){
+    button.disabled=short && button.value==='late';
+    button.setAttribute('aria-pressed',String([lengthKey,bend].includes(button.value)));
+  }
+  const name=short?(bend==='straight'?'short':'short-'+bend):bend;
+  const g=item.geometry[name],result=item.images[seed.value];
+  const label={wave:'明显波浪',soft:'轻微波浪',late:'耳下波浪',straight:'直发'}[bend];
+  el('sentence').textContent='「'+data.texts[name]+'」';
+  el('geometry').textContent=`发尾参考 y = ${g.tip_y.toFixed(1)} px　·　振幅系数 ${g.amplitude.toFixed(3)} × 眼距`+
+    (g.onset_y===null?'':`　·　起弯 y = ${g.onset_y.toFixed(1)} px`);
+  tile('参照 · 直发草稿',item.guides.straight,true);
+  tile('参照 · 直发成图',result.straight);
+  tile(label+'草稿',item.guides[name],true);
+  tile(label+'成图',result[name]);
+}
+subject.onchange=seed.onchange=render;
+for(const button of document.querySelectorAll('section button')){
+  button.onclick=()=>{
+    if(button.parentElement.id==='length')lengthKey=button.value;
+    else bend=button.value;
+    render();
+  };
+}
+el('reset').onclick=()=>{subject.value=examples[0];seed.value='42';lengthKey='long';bend='wave';render()};
+render();
+</script>
+</html>

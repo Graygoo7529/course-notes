@@ -1,0 +1,237 @@
+"""单写者的离线作品包。底图、裁剪区与笔库只建一次；版本只改变图层参数和指针。"""
+
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from pathlib import Path
+from uuid import uuid4
+
+import numpy as np
+from PIL import Image
+
+from .assets import Canvas, read_mask
+from .commands import Request, compile_request
+from .drawing import Stroke, backdrop, hair_candidates, render, write_region
+from .finish import design, paint_finish
+from .hairstyle import Landmarks
+from .planning import Layer, Plan, apply
+
+
+def _save_json(path: Path, data: dict) -> None:
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    temp.replace(path)
+
+
+def _digest(path: Path) -> str:
+    return sha256(path.read_bytes()).hexdigest()
+
+
+class Studio:
+    """本地串行命令；同一工程不支持多进程并发写。每次修改前重新读取已确认的指针。"""
+
+    @classmethod
+    def create(cls, root: Path, canvas: Canvas, seed: int = 2026, *, min_strokes: int = 1) -> "Studio":
+        if root.exists():
+            raise FileExistsError(f"请使用新目录：{root}")
+        bank = hair_candidates(canvas.base, canvas.hair & ~canvas.lock, seed)
+        if not bank and min_strokes:
+            raise ValueError("选区中没有可靠走向，未生成候选")
+        if len(bank) < min_strokes:
+            raise ValueError(f"选区仅有 {len(bank)} 个候选，示例需要 {min_strokes} 个；请改用 init 手动指定笔数")
+        root.mkdir(parents=True)
+        for name, image in (("base.png", canvas.base), ("hair.png", canvas.hair), ("lock.png", canvas.lock)):
+            Image.fromarray(image).save(root / name)
+        _save_json(root / "bank.json", {"seed": seed, "strokes": [asdict(s) for s in bank]})
+        files = ["base.png", "hair.png", "lock.png", "bank.json"]
+        if canvas.background is not None:
+            Image.fromarray(canvas.background).save(root / "background.png")
+            files.append("background.png")
+        first = {"parent": None, "layer": asdict(Layer()), "pixels": sha256(canvas.base.tobytes()).hexdigest()}
+        _save_json(root / "project.json", {
+            "format": 2 if canvas.background is not None else 1,
+            "source": canvas.source, "assets": {f: _digest(root / f) for f in files},
+            "current": 0, "versions": [first], "pending": None,
+        })
+        return cls(root)
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.index = root / "project.json"
+        state = self._state()
+        files = ["base.png", "hair.png", "lock.png", "bank.json"]
+        if state["format"] == 2:
+            files.append("background.png")
+        for name in files:
+            if state["assets"][name] != _digest(root / name):
+                raise ValueError(f"作品资产校验失败：{name}")
+        with Image.open(root / "base.png") as image:
+            bg = read_mask(root / "background.png") if state["format"] == 2 else None
+            self.canvas = Canvas(np.array(image), read_mask(root / "hair.png"),
+                                 read_mask(root / "lock.png"), state["source"], bg)
+        self.highlight = {"watercolor": (0.25, 0.62, 0.70), "comic": (1.0, 0.72, 0.20)}.get(
+            self.canvas.source.get("medium"))
+        bank = json.loads((root / "bank.json").read_text(encoding="utf-8"))
+        self.bank = tuple(Stroke(s["id"], tuple((x, y) for x, y in s["points"]), s["width"], s["opacity"])
+                          for s in bank["strokes"])
+
+    def _state(self) -> dict:
+        state = json.loads(self.index.read_text(encoding="utf-8"))
+        if state["format"] not in (1, 2):
+            raise ValueError("无法打开该版本的作品包")
+        return state
+
+    def status(self) -> dict:
+        state = self._state()
+        current = state["current"]
+        return {"frame": self.canvas.source["frame_id"], "capacity": len(self.bank),
+                "current": current, "image": f"v{current}.png" if current else "base.png",
+                "pending": state["pending"],
+                "versions": [{"revision": i, "parent": v["parent"], **v["layer"]}
+                             for i, v in enumerate(state["versions"])]}
+
+    def _render(self, layer: Layer, *, require_visible: bool = False) -> np.ndarray:
+        c = self.canvas
+        base = c.base
+        if layer.finish != "none":
+            recipe = design(layer.finish, layer.strength, c.source.get("medium", "pencil"))
+            sidehair = Landmarks(**c.source["sidehair"]) if "sidehair" in c.source else None
+            base = paint_finish(base, c.hair & ~c.lock, recipe, sidehair=sidehair)
+        if layer.background != "reset":
+            if c.background is None:
+                raise ValueError("当前作品没有背景选区")
+            base = backdrop(base, c.background & ~c.lock, layer.background)
+        return render(base, layer.active(self.bank), writable=c.hair & ~c.lock,
+                      require_visible=require_visible, highlight=self.highlight)
+
+    def _restore(self, version: dict) -> np.ndarray:
+        pixels = self._render(Layer(**version["layer"]))
+        if sha256(pixels.tobytes()).hexdigest() != version["pixels"]:
+            raise ValueError("图层重渲染与保存记录不一致")
+        return pixels
+
+    def current_image(self) -> np.ndarray:
+        state = self._state()
+        return self._restore(state["versions"][state["current"]])
+
+    def eyes_protected(self) -> bool:
+        source = self.canvas.source.get("region_source")
+        known = ("manual", "photo-mix-intersection-v1", "photo-mix-background-v2", "redraw-parser", "redraw-guide")
+        return source in known and bool(self.canvas.lock.any())
+
+    def preview_text(self, text: str, base: int) -> dict:
+        return self.preview_request(compile_request(text, base))
+
+    def preview(self, plan: Plan) -> dict:
+        return self.preview_request(Request(None, (plan,), False))
+
+    def preview_request(self, request: Request) -> dict:
+        """一个请求产生一个候选；逐项检查成功后才写入，防止混合明暗操作互相抵消。"""
+        if request.style:
+            raise ValueError("整体画风需用 paint 从原照片另建作品，不覆盖当前版本")
+        if not request.operations:
+            raise ValueError("没有局部操作")
+        if request.protect_eyes and not self.eyes_protected():
+            raise ValueError("没有可核对的眉眼保护区，请先确认选区")
+        state = self._state()
+        old = state["versions"][state["current"]]
+        before = self._restore(old)
+        after = before
+        layer = Layer(**old["layer"])
+        c = self.canvas
+        allowed = np.zeros_like(c.hair)
+        for plan in request.operations:
+            if type(plan.base_revision) is not int or plan.base_revision != state["current"]:
+                raise ValueError("计划过时，请基于当前版本重新预览")
+            layer = apply(plan, layer, len(self.bank))
+            background = plan.target == "background"
+            region = c.background if background else c.hair
+            if region is None or not (region & ~c.lock).any():
+                raise ValueError("当前作品缺少可靠的目标选区")
+            allowed |= region
+            candidate = self._render(layer, require_visible=True)
+            step = write_region(after, candidate, region, c.lock)
+            if not np.array_equal(candidate, step) or np.array_equal(after, step):
+                raise ValueError("候选越界或没有可见改动，未写入作品")
+            if plan.target == "hair.overlay":
+                darken = (plan.action in ("add", "build") or plan.value > 1) != (self.highlight is not None)
+                if np.any(step > after if darken else step < after):
+                    raise ValueError("实际明暗变化不符合本次笔层操作")
+            after = step
+        change = np.any(after != before, axis=2)
+        checks = {
+            "inside": int((change & allowed & ~c.lock).sum()),
+            "outside": int((change & ~allowed).sum()), "protected": int((change & c.lock).sum()),
+        }
+        if checks["outside"] or checks["protected"] or not checks["inside"]:
+            raise ValueError("候选越界或没有可见改动，未写入作品")
+        plans = [asdict(p) for p in request.operations]
+        pending = {
+            "id": uuid4().hex, "parent": state["current"], "operations": plans,
+            "protect_eyes": request.protect_eyes,
+            "layer": asdict(layer), "checks": checks, "pixels": sha256(after.tobytes()).hexdigest(),
+        }
+        if len(plans) == 1:
+            pending["plan"] = plans[0]  # 兼容原单指令接口
+        if layer.finish != "none":
+            pending["design"] = asdict(design(layer.finish, layer.strength, c.source.get("medium", "pencil")))
+        Image.fromarray(after).save(self.root / "preview.png")
+        Image.fromarray(change).save(self.root / "diff.png")
+        state["pending"] = pending
+        _save_json(self.index, state)
+        return pending
+
+    @staticmethod
+    def _pending(state: dict, token: str) -> dict:
+        pending = state["pending"]
+        if not pending or pending["id"] != token or pending["parent"] != state["current"]:
+            raise ValueError("候选已过时或取消，请重新预览")
+        return pending
+
+    def _finish(self, state: dict, current: int) -> None:
+        was_pending = state["pending"] is not None
+        state.update(current=current, pending=None)
+        _save_json(self.index, state)
+        if was_pending:
+            for name in ("preview.png", "diff.png"):
+                try:
+                    (self.root / name).unlink(missing_ok=True)
+                except PermissionError:
+                    # Windows 预览工具可能仍占用图片；已提交的版本以 project.json 为准。
+                    pass
+
+    def confirm(self, token: str) -> int:
+        state = self._state()
+        for i, version in enumerate(state["versions"][1:], start=1):
+            if version["id"] == token:
+                return i  # 重试不重复加笔，也不移动已经撤销的指针。
+        pending = self._pending(state, token)
+        image = self._restore(pending)
+        with Image.open(self.root / "preview.png") as preview:
+            if not np.array_equal(np.asarray(preview), image):
+                raise ValueError("预览已变化，请重新预览后确认")
+        revision = len(state["versions"])
+        Image.fromarray(image).save(self.root / f"v{revision}.png")
+        state["versions"].append(pending)
+        self._finish(state, revision)
+        return revision
+
+    def cancel(self, token: str) -> None:
+        state = self._state()
+        self._pending(state, token)
+        self._finish(state, state["current"])
+
+    def checkout(self, revision: int) -> int:
+        state = self._state()
+        if type(revision) is not int or not 0 <= revision < len(state["versions"]):
+            raise ValueError("不存在该版本")
+        self._restore(state["versions"][revision])
+        self._finish(state, revision)
+        return revision
+
+    def undo(self) -> int:
+        state = self._state()
+        parent = state["versions"][state["current"]]["parent"]
+        if parent is None:
+            raise ValueError("已经是底稿")
+        return self.checkout(parent)

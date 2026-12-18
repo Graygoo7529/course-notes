@@ -5,11 +5,41 @@ description = "自然语言引导的可编辑人像创作：绘画表示与验�
 requires-python = ">=3.12,<3.13"
 dependencies = ["numpy>=2,<3", "pillow>=11,<13"]
 
+[project.optional-dependencies]
+stroke = ["torch==2.10.0; sys_platform == 'win32' and platform_machine == 'AMD64'"]
+media = [
+    "controllable-portrait-studio[stroke]",
+    "torchvision==0.25.0; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "opencv-python==4.14.0.94; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "diffusers==0.43.0; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "transformers==5.27.1; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "accelerate==1.16.0; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "peft==0.22.0; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "safetensors==0.8.0; sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
 [dependency-groups]
 dev = ["ty"]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "portrait_studio"
 
 [tool.ty.src]
-include = ["probe.py", "tests"]
+include = ["src", "scripts", "probe.py", "tests"]
+
+[tool.ty.analysis]
+# 轻量安装不含训练依赖；装有 stroke 时仍解析并检查 Torch 类型。
+allowed-unresolved-imports = ["torch", "torch.nn", "cv2", "diffusers"]

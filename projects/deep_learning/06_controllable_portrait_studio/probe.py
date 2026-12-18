@@ -1,7 +1,7 @@
 """已知中心线时，替换笔层和在旧图上叠线有什么区别？只使用 CPU 和合成图。"""
 
 import argparse
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict
 import json
 from pathlib import Path
 
@@ -9,42 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 
-@dataclass(frozen=True)
-class Stroke:
-    id: str
-    points: tuple[tuple[float, float], ...]
-    width: float
-    opacity: float
-
-
-def scale_width(strokes: tuple[Stroke, ...], factor: float) -> tuple[Stroke, ...]:
-    if not np.isfinite(factor) or factor <= 0:
-        raise ValueError("线宽倍率必须为正且有限")
-    return tuple(replace(s, width=s.width * factor) for s in strokes)
-
-
-def render(base: np.ndarray, strokes: tuple[Stroke, ...]) -> np.ndarray:
-    """白为 255。每条折线取到各段的最小距离，避免在接头处重复上墨。"""
-    y, x = np.indices(base.shape, dtype=np.float64) + 0.5
-    image = base.astype(np.float64)
-    for stroke in strokes:
-        distance2 = np.full_like(x, np.inf)
-        for (x0, y0), (x1, y1) in zip(stroke.points, stroke.points[1:]):
-            dx, dy = x1 - x0, y1 - y0
-            t = np.clip(((x - x0) * dx + (y - y0) * dy) / max(dx*dx + dy*dy, 1e-12), 0, 1)
-            distance2 = np.minimum(distance2, (x - x0 - t*dx)**2 + (y - y0 - t*dy)**2)
-        coverage = np.exp(-4 * np.log(2) * distance2 / stroke.width**2)
-        image *= 1 - stroke.opacity * coverage
-    return np.rint(image).astype(np.uint8)
-
-
-def write_region(previous: np.ndarray, candidate: np.ndarray, allowed: np.ndarray,
-                 protected: np.ndarray) -> np.ndarray:
-    if any(a.shape != previous.shape for a in (candidate, allowed, protected)):
-        raise ValueError("图像和掩膜必须在同一画布上")
-    if allowed.dtype != np.bool_ or protected.dtype != np.bool_:
-        raise ValueError("请先将掩膜显式转换为布尔数组")
-    return np.where(allowed & ~protected, candidate, previous)
+from portrait_studio.drawing import Stroke, render, scale_width, write_region
 
 
 def run(out: Path) -> dict:

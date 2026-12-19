@@ -11,6 +11,7 @@ from PIL import Image
 import torch
 from torch.nn import functional as F
 
+from portrait_studio.assets import Canvas, SPLIT_HASH
 from portrait_studio.drawing import Stroke, render, scale_width
 from portrait_studio.parsing import PARSER_SHA
 from portrait_studio.stroke_data import strokes
@@ -59,24 +60,67 @@ def pen_layer(brush: Brush, field: torch.Tensor) -> tuple[Stroke, ...]:
     return tuple(layer)
 
 
-def draw(base: np.ndarray, field: torch.Tensor, mask: np.ndarray, brush: Brush) -> tuple[np.ndarray, np.ndarray]:
+def drawing_parts(base: np.ndarray, field: torch.Tensor, mask: np.ndarray,
+                  brush: Brush) -> tuple[np.ndarray, np.ndarray, tuple[Stroke, ...]]:
     h, w = mask.shape
     mass = cv2.resize(field[0].cpu().numpy(), (w, h))
     shade = (mass*mask)[..., None]
     paper = np.rint(base*(1-shade)+np.minimum(base, 124)*shade).astype(np.uint8)
-    layer = pen_layer(brush, field)
     inside = mask & (mass >= 0.45)
+    return paper, inside, pen_layer(brush, field)
+
+
+def draw(base: np.ndarray, field: torch.Tensor, mask: np.ndarray, brush: Brush) -> tuple[np.ndarray, np.ndarray]:
+    paper, inside, layer = drawing_parts(base, field, mask, brush)
     original = render(paper, layer, writable=inside)
     thin = render(paper, scale_width(layer, 0.65), writable=inside)
     return original, thin
+
+
+def subjects(works: Path, portraits: Path, subject: str | None) -> list[dict]:
+    manifest = json.loads((portraits/"run.json").read_bytes())
+    if (manifest["split_sha256"] != SPLIT_HASH or manifest["parser_sha256"] != PARSER_SHA
+            or manifest["pairs_sha256"] != PAIRS_HASH):
+        raise ValueError("需要已登记的验证组解析记录")
+    source = json.loads((works/"report.json").read_bytes())
+    hashes = {r["frame"]: r["rgb_sha256"] for r in source["rows"] if r["style"] == "pencil" and "edits" in r}
+    people = [{**v, "base_digest": hashes.get(v["id"])} for v in manifest["subjects"]
+              if subject is None or v["id"] == subject]
+    if not people or len({p["id"] for p in people}) != len(people):
+        raise ValueError("验证人物缺失或重复")
+    return people
+
+
+def original(works: Path, portraits: Path, person: dict) -> tuple[Canvas, np.ndarray]:
+    f = person["id"]
+    if not f.isascii() or not f.replace("-", "").isalnum():
+        raise ValueError("人物标识无效")
+    c = Studio(works/f/"pencil").canvas
+    if (c.source["split"] != "val" or c.source["frame_id"] != f or c.source["style"] != "pencil"
+            or c.source["split_sha256"] != SPLIT_HASH or sha256(c.base.tobytes()).hexdigest() != person["base_digest"]
+            or c.source["photo_sha256"] != person["photo_sha256"] or c.source["parser_sha256"] != PARSER_SHA):
+        raise ValueError("输入作品或照片不匹配")
+    with Image.open(portraits/f/"labels.png") as im:
+        labels = np.array(im)
+    if labels.shape != c.lock.shape or labels.dtype != np.uint8 or labels.max() >= 19:
+        raise ValueError("需要与底稿同尺寸的 19 类照片解析图")
+    return c, labels
+
+
+def side_window(c: Canvas, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """仅根据当前人物预留同一侧发窗口，不调用教师曲线或从目标反推掩膜。"""
+    x, head, allowed = features(np.asarray(Image.fromarray(c.base).convert("L")), labels)
+    y, xx = np.indices(labels.shape)
+    d = head.eye_span
+    mask = (allowed & ~c.lock & (y >= head.crown) & (y < head.chin+0.23*d)
+            & (xx > head.left-0.86*d) & (xx < head.right+0.86*d))
+    return x, mask
 
 
 @torch.inference_mode()
 def run(works: Path, portraits: Path, text: Path, net: Path, pen: Path, out: Path, models: Path,
         baseline: Path | None, subject: str | None, request: str | None, mode: str, seed: int,
         probe: Path | None = None) -> None:
-    from portrait_studio.assets import SPLIT_HASH
-
     if request is not None and not 1 <= len(request.strip()) <= 100:
         raise ValueError("请输入 1～100 字的侧发设计要求")
     plan = {"custom": request} if request is not None else CASES
@@ -105,15 +149,7 @@ def run(works: Path, portraits: Path, text: Path, net: Path, pen: Path, out: Pat
         params = torch.load(weights, weights_only=True, map_location="cpu")
         encoding = representations(models, list(plan.values()), "cuda")
         vectors = expand_controls(readout(params, encoding)).cuda()
-    manifest = json.loads((portraits/"run.json").read_bytes())
-    if (manifest["split_sha256"] != SPLIT_HASH or manifest["parser_sha256"] != PARSER_SHA
-            or manifest["pairs_sha256"] != PAIRS_HASH):
-        raise ValueError("需要已登记的验证组解析记录")
-    source = json.loads((works/"report.json").read_bytes())
-    hashes = {r["frame"]: r["rgb_sha256"] for r in source["rows"] if r["style"] == "pencil" and "edits" in r}
-    people = [v for v in manifest["subjects"] if subject is None or v["id"] == subject]
-    if not people:
-        raise ValueError("未找到验证人物")
+    people = subjects(works, portraits, subject)
     if any(out.resolve().is_relative_to(root.resolve()) for root in (works, portraits)):
         raise ValueError("实验输出不能写入原作品或解析目录")
     out.mkdir(parents=True, exist_ok=False)
@@ -126,29 +162,14 @@ def run(works: Path, portraits: Path, text: Path, net: Path, pen: Path, out: Pat
                   diffusion_seed=42 if pipe is not None else None, rows=rows)
     for person in people:
         f = person["id"]
-        if not f.isascii() or not f.replace("-", "").isalnum():
-            raise ValueError("人物标识无效")
-        c = Studio(works/f/"pencil").canvas
-        if (c.source["split"] != "val" or c.source["frame_id"] != f or c.source["style"] != "pencil"
-                or c.source["split_sha256"] != SPLIT_HASH or sha256(c.base.tobytes()).hexdigest() != hashes.get(f)
-                or c.source["photo_sha256"] != person["photo_sha256"] or c.source["parser_sha256"] != PARSER_SHA):
-            raise ValueError("输入作品或照片不匹配")
-        with Image.open(portraits/f/"labels.png") as im:
-            labels = np.array(im)
-        if labels.shape != c.lock.shape or labels.dtype != np.uint8 or labels.max() >= 19:
-            raise ValueError("需要与底稿同尺寸的 19 类照片解析图")
+        c, labels = original(works, portraits, person)
         row: dict = {"frame": f, "cases": {}}
         rows.append(row)
         try:
-            x, head, allowed = features(np.asarray(Image.fromarray(c.base).convert("L")), labels)
+            x, mask = side_window(c, labels)
         except ValueError as exc:
             row["rejected"] = str(exc)
         else:
-            # 仅根据当前人物预留同一个侧发窗口，不调用几何教师、不从目标反推掩膜。
-            y, xx = np.indices(labels.shape)
-            d = head.eye_span
-            mask = (allowed & ~c.lock & (y >= head.crown) & (y < head.chin+0.23*d)
-                    & (xx > head.left-0.86*d) & (xx < head.right+0.86*d))
             folder = out/f
             folder.mkdir()
             Image.fromarray(mask).save(folder/"mask.png")

@@ -6,9 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-import torch
 
-from portrait_studio.validation import checked
 if __package__:
     from .evaluate_sidehair import STUDY
 else:
@@ -60,13 +58,20 @@ NEGATIVE = [
     ["不要齐唇而要齐下巴的直发", "不要齐唇而要齐下巴的微卷", "不要齐唇而要齐下巴的大卷", "不要从头顶卷，过耳朵再卷到下巴",
      "不要齐下巴而要齐唇的直发", "不要齐下巴而要齐唇的微卷", "不要齐下巴而要齐唇的大卷"],
 ]
+CHALLENGE = [
+    "把大卷收掉，头发笔直地落在下颌旁", "我改主意了，齐下颏的直发换成微微带弯的",
+    "发尾碰着下巴，从上头就要有大幅度的起伏", "耳垂之前顺直，往下再烫卷，长度到下颌",
+    "发尾对着嘴角，别烫，顺顺垂下", "不留到下颌了，唇边收尾，只有一点点弧度",
+    "我想要卷得很明显的那款，最下面与嘴唇平齐",
+]
 GROUPS = {"train": TRAIN, "dev": DEV, "fresh": FRESH, "negation": NEGATIVE}
 SEEN = [i for i, name in enumerate(STUDY) if name != HELD]
 
 
-@torch.inference_mode()
 def encode(root: Path, name: str, texts: list[str], device: str) -> np.ndarray:
+    import torch
     from transformers import BertForSequenceClassification, BertModel, BertTokenizer
+    from portrait_studio.validation import checked
 
     repo, _, vocab, config, weights = MODELS[name]
     folder = root/repo.split("/")[1]
@@ -76,7 +81,8 @@ def encode(root: Path, name: str, texts: list[str], device: str) -> np.ndarray:
     cls = BertForSequenceClassification if name == "taiyi" else BertModel
     net = cls.from_pretrained(folder, local_files_only=True, use_safetensors=True).eval().to(device)
     batch = tok(texts, padding=True, return_tensors="pt").to(device)
-    output = net(**batch)
+    with torch.inference_mode():
+        output = net(**batch)
     pooled = output.logits if name == "taiyi" else output.last_hidden_state[:, 0]
     if pooled.shape != (len(texts), 512) or not torch.isfinite(pooled).all():
         raise ValueError("文本编码异常")

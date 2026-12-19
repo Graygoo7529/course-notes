@@ -11,7 +11,7 @@ import torch
 from torch import Tensor
 
 from portrait_studio.assets import SPLIT_HASH
-from portrait_studio.hairstyle import parse_hair
+from portrait_studio.hairstyle import HairIntent, parse_hair
 from portrait_studio.stroke_io import verify
 from portrait_studio.structure import PatchCritic, StructureNet, adversarial, fields, structure_loss
 from portrait_studio.validation import PAIRS_HASH, TRAIN_HASH
@@ -21,9 +21,12 @@ else:
     from structure_text import GROUPS, HELD, MODELS, SEEN, STUDY
 
 
+def controls_for(goal: HairIntent) -> tuple[float, float, float]:
+    return float(goal.length == "下巴"), goal.wave_pct/100, float(goal.below_ears)
+
+
 def goals() -> list[tuple[float, float, float]]:
-    return [(float(g.length == "下巴"), g.wave_pct/100, float(g.below_ears))
-            for g in map(parse_hair, STUDY.values())]
+    return [controls_for(parse_hair(text)) for text in STUDY.values()]
 
 
 def fit_readout(x: Tensor, y: Tensor, *, dual: bool = False) -> dict[str, Tensor]:

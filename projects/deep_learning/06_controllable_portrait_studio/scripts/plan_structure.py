@@ -9,10 +9,10 @@ import torch
 
 from portrait_studio.validation import checked
 if __package__:
-    from .structure_text import GROUPS, SEEN, STUDY
+    from .structure_text import CHALLENGE, GROUPS, SEEN, STUDY
     from .train_structure import fit_readout, goals, readout
 else:
-    from structure_text import GROUPS, SEEN, STUDY
+    from structure_text import CHALLENGE, GROUPS, SEEN, STUDY
     from train_structure import fit_readout, goals, readout
 
 
@@ -34,12 +34,6 @@ EXAMPLES = (
     ("两边到嘴边，不要直发，要大卷", "A", "C"), ("两侧头发留到下巴，耳下开始明显波浪", "B", "D"),
     ("两边到下巴，不要卷发", "B", "A"), ("发型随你", "C", "E"),
 )
-CHALLENGE = [
-    "把大卷收掉，头发笔直地落在下颌旁", "我改主意了，齐下颏的直发换成微微带弯的",
-    "发尾碰着下巴，从上头就要有大幅度的起伏", "耳垂之前顺直，往下再烫卷，长度到下颌",
-    "发尾对着嘴角，别烫，顺顺垂下", "不留到下颌了，唇边收尾，只有一点点弧度",
-    "我想要卷得很明显的那款，最下面与嘴唇平齐",
-]
 
 
 def contrasts() -> list[tuple[str, int]]:

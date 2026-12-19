@@ -31,10 +31,18 @@ class Studio:
     """本地串行命令；同一工程不支持多进程并发写。每次修改前重新读取已确认的指针。"""
 
     @classmethod
-    def create(cls, root: Path, canvas: Canvas, seed: int = 2026, *, min_strokes: int = 1) -> "Studio":
+    def create(cls, root: Path, canvas: Canvas, seed: int = 2026, *, min_strokes: int = 1,
+               bank: tuple[Stroke, ...] | None = None) -> "Studio":
         if root.exists():
             raise FileExistsError(f"请使用新目录：{root}")
-        bank = hair_candidates(canvas.base, canvas.hair & ~canvas.lock, seed)
+        # 预测笔谱本身是作品资产。重开与改宽不能靠种子重新猜一组笔。
+        generated = bank is None
+        if bank is None:
+            bank = hair_candidates(canvas.base, canvas.hair & ~canvas.lock, seed)
+        elif (len({s.id for s in bank}) != len(bank) or any(
+                not s.id or len(s.points) < 2 or not np.isfinite(s.points).all()
+                or not np.isfinite(s.width) or s.width <= 0 or not 0 < s.opacity <= 1 for s in bank)):
+            raise ValueError("笔谱编号、路径、线宽或不透明度无效")
         if not bank and min_strokes:
             raise ValueError("选区中没有可靠走向，未生成候选")
         if len(bank) < min_strokes:
@@ -42,7 +50,7 @@ class Studio:
         root.mkdir(parents=True)
         for name, image in (("base.png", canvas.base), ("hair.png", canvas.hair), ("lock.png", canvas.lock)):
             Image.fromarray(image).save(root / name)
-        _save_json(root / "bank.json", {"seed": seed, "strokes": [asdict(s) for s in bank]})
+        _save_json(root / "bank.json", {"seed": seed if generated else None, "strokes": [asdict(s) for s in bank]})
         files = ["base.png", "hair.png", "lock.png", "bank.json"]
         if canvas.background is not None:
             Image.fromarray(canvas.background).save(root / "background.png")
@@ -116,6 +124,8 @@ class Studio:
 
     def eyes_protected(self) -> bool:
         source = self.canvas.source.get("region_source")
+        if source == "learned-sidehair":
+            source = self.canvas.source.get("lock_source")
         known = ("manual", "photo-mix-intersection-v1", "photo-mix-background-v2", "redraw-parser", "redraw-guide")
         return source in known and bool(self.canvas.lock.any())
 

@@ -125,12 +125,8 @@ def locate(labels: np.ndarray, hair: np.ndarray) -> Landmarks:
     return Landmarks(left, right, eye_y, span, crown, chin, float((labels[band] == 13).mean()))
 
 
-def _locks(base: np.ndarray, head: Landmarks, geometry: HairGeometry) -> tuple[np.ndarray, np.ndarray]:
-    """由鬓角向下铺带状发束。振幅以眼距为单位；重用随机序列以隔离弯曲的作用。"""
-    import cv2
-
-    sketch = base.copy()
-    support = np.zeros(base.shape[:2], np.uint8)
+def bundles(head: Landmarks, geometry: HairGeometry):
+    """同一组连续曲线既供第 16 章起稿，也供 E7 计算切线监督。"""
     rng = np.random.default_rng(2026)
     d = head.eye_span
     t = np.linspace(0, 1, 120)
@@ -149,14 +145,23 @@ def _locks(base: np.ndarray, head: Landmarks, geometry: HairGeometry) -> tuple[n
             # 内侧留连续的底色；让外侧轮廓承担主要起伏，避免整束同时弯进锁区。
             x = temple+side*d*(edge+geometry.amplitude*sweep*(1-0.65*u)*np.sin(np.pi*t)**0.7
                                +0.032*np.sin(6*t+3*u)+rng.uniform(-0.08, 0.08)*t)
-            points = np.rint(np.column_stack((x, y))).astype(np.int32)
-            tone = int(rng.integers(41, 86))
-            for width, shade, trim in ((14, tone, 7), (7, tone+18, 4), (3, tone+40, 2), (1, 52, 0)):
-                segment = points[:len(points)-trim].copy()
-                segment[:, 0] += round((width-7)*0.36)*side
-                thickness = max(1, round(width*d/100))
-                cv2.polylines(sketch, [segment], False, (shade,)*3, thickness, cv2.LINE_AA)
-                cv2.polylines(support, [segment], False, 1, thickness+2)
+            yield np.column_stack((x, y)), side, int(rng.integers(41, 86))
+
+
+def _locks(base: np.ndarray, head: Landmarks, geometry: HairGeometry) -> tuple[np.ndarray, np.ndarray]:
+    """由鬓角向下铺带状发束。振幅以眼距为单位；重用随机序列以隔离弯曲的作用。"""
+    import cv2
+
+    sketch = base.copy()
+    support = np.zeros(base.shape[:2], np.uint8)
+    for path, side, tone in bundles(head, geometry):
+        points = np.rint(path).astype(np.int32)
+        for width, shade, trim in ((14, tone, 7), (7, tone+18, 4), (3, tone+40, 2), (1, 52, 0)):
+            segment = points[:len(points)-trim].copy()
+            segment[:, 0] += round((width-7)*0.36)*side
+            thickness = max(1, round(width*head.eye_span/100))
+            cv2.polylines(sketch, [segment], False, (shade,)*3, thickness, cv2.LINE_AA)
+            cv2.polylines(support, [segment], False, 1, thickness+2)
     return sketch, support.astype(bool)
 
 

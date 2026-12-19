@@ -10,6 +10,8 @@ from portrait_studio.finish import design, paint_finish
 from portrait_studio.hairstyle import draw_guide, locate, parse_hair, propose, resolve_hair
 from scripts.check_sidehair import summarize
 from scripts.evaluate_sidehair import METHODS, wave_response
+from scripts.export_guides import review_onset
+from scripts.trace_sidehair import islands
 
 
 def example() -> tuple[Canvas, np.ndarray]:
@@ -28,6 +30,30 @@ def example() -> tuple[Canvas, np.ndarray]:
 
 
 class SideHairTest(unittest.TestCase):
+    def test_onset_review_uses_both_sides_and_ignores_candidate_names(self) -> None:
+        tips = {"a": [402., 410.], "b": [415., 416.], "c": [401., 375.]}
+        result = review_onset(tips, 390, {"a": (5., 5.), "b": (0.3, 4.)})
+        self.assertEqual(result["below_only"], "a")
+        self.assertEqual(result["with_onset"], "b")
+        self.assertNotIn("c", result["scores"])
+        self.assertIsNone(review_onset(tips, 420, {})["with_onset"])
+        tied = review_onset(tips, 390, {"a": (0., 3.), "b": (0., 3.)})
+        self.assertIsNone(tied["with_onset"])
+        self.assertIsNone(review_onset(tips, 390, {"a": (4., 3.), "b": (0., 0.)})["with_onset"])
+
+    @unittest.skipUnless(find_spec("cv2"), "需安装 media 可选依赖")
+    def test_trace_only_reports_isolated_disputed_locks(self) -> None:
+        lock = np.zeros((16, 24), dtype=bool)
+        lock[1:4, 4:7] = lock[6:9, 8:11] = lock[10:12, 1:3] = True
+        other = np.zeros_like(lock)
+        other[6, 8] = True
+        blocked = np.zeros_like(lock)
+        blocked[3, 6] = blocked[8, 10] = True
+        before = lock.copy()
+        reported = list(islands(lock, other, blocked))
+        self.assertEqual([box for box, _ in reported], [[4, 1, 3, 3, 9]])
+        np.testing.assert_array_equal(lock, before)
+
     def test_semantic_request_requires_complete_scope_and_visible_anchors(self) -> None:
         c, labels = example()
         head = locate(labels, c.hair)

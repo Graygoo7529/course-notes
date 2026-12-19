@@ -49,6 +49,10 @@ uv run --extra diffusion python scripts/train_sd_lora.py --steps 500 --batch-siz
 
 前三条均保存 `best.pt`（验证集 SSIM 最高）、`last.pt`、`history.csv`、`run.json`、`config.toml`。GAN 权重含判别器；`--init` 只用监督权重初始化生成器，并非断点续训。LoRA 保存 `pytorch_lora_weights.safetensors`、`history.csv` 和 `run.json`。未指定轮数或步数时使用 `configs/default.toml` 中的长训练计划，不等于本轮设置。
 
+### 可选：分离对抗项与特征匹配
+
+在本目录用 `uv run python -m scripts.ablate_gan --init "$root/unet-gn/best.pt" --out "$root/ablation" --epochs 24`。三组从同一监督权重开始，分别继续监督、加入对抗项、再加入判别器特征匹配。逐组重置数据与优化器，核对增强后的输入张量摘要。另存各组的 JSON 曲线和固定末轮生成器，不替换原权重。见[第 18 章的结果和限制](../06_controllable_portrait_studio/docs/18-设计绘画与评审.md#2-已有-gan-多做了什么)。
+
 ## 从权重推理和评测
 
 以下使用上一步的 `$root`。如直接查看本机实验，改为 `$root = "outputs/pilot"`，并为 `--out` 另取新名。省略 `--lora` 时只评测前三条。默认用验证集；冻结方法后才显式指定 `--split test`。

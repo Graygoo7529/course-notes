@@ -29,38 +29,64 @@ def thumbnail(rgb: np.ndarray) -> str:
     return "data:image/webp;base64," + b64encode(buffer.getvalue()).decode("ascii")
 
 
-def measure(c: Canvas, p: Proposal, onset: float, images: dict[str, np.ndarray]) -> dict:
-    """七路完整配对。长度看原亮区新增暗点的下沿，弯曲看逐行重心相对同一张直发的横移。"""
+def review_onset(tips: dict[str, list[float]], cutoff: float, shifts: dict[str, tuple[float, float]]) -> dict:
+    """第 18 章的离线反例：只看下段横移，和同时要求上段保持直，排序是否相同？"""
+    eligible = [k for k, ends in tips.items() if min(ends) > cutoff]
+    scores = {}
+    for k in eligible:
+        above, below = shifts[k]
+        scores[k] = {"below": below, "below_minus_above": below-above}
+
+    def pick(field: str) -> str | None:
+        best = max((s[field] for s in scores.values()), default=0)
+        winners = [k for k, s in scores.items() if s[field] == best and best > 0]
+        return winners[0] if len(winners) == 1 else None
+
+    return {"cutoff": cutoff, "tips": tips, "scores": scores,
+            "below_only": pick("below"), "with_onset": pick("below_minus_above")}
+
+
+def measure(c: Canvas, p: Proposal, onset: float, cutoff: float,
+            images: dict[str, np.ndarray]) -> tuple[dict, dict]:
+    """共用七路证据；保留第 16 章原指标，第 18 章单独按左右两侧筛查。"""
     head = p.anchors
     y, x = np.indices(p.mask.shape)
     bright = np.asarray(Image.fromarray(c.base).convert("L")) > 160
     band = p.mask & bright & (y > head.eye_y)
     left = x < p.mask.shape[1]/2
 
-    def tip(key: str) -> float:
+    def tip(key: str) -> list[float]:
         dark = band & (np.asarray(Image.fromarray(images[key]).convert("L")) < 105)
         sides = [y[dark & half] for half in (left, ~left)]
         if min(map(len, sides)) < 10:
             raise ValueError("没有足够的新增暗点估计长度")
-        return float(np.mean([np.percentile(side, 95) for side in sides]))
+        return [float(np.percentile(side, 95)) for side in sides]
 
     straight = profile(images["straight"], p)
     stop = int(np.ceil(onset))-round(head.eye_y-0.35*head.eye_span)
     if not 0 < stop < straight.shape[1]:
         raise ValueError("耳下起弯点不在测量窗中")
-    stats = {long: tip(long)-tip(short) for long, short in
+    tips = {k: tip(k) for k in images}
+    stats = {long: float(np.mean(tips[long])-np.mean(tips[short])) for long, short in
              (("straight", "short"), ("soft", "short-soft"), ("wave", "short-wave"))}
-    for name in ("soft", "wave", "late"):
+    shifts = {}
+    for name in images:
+        # 短款缺少完整的耳下观测窗，未过长度筛查时不能把缺失当作零位移。
+        if name not in ("soft", "wave", "late") and min(tips[name]) <= cutoff:
+            continue
         shift = np.abs(profile(images[name], p)-straight)
         if not np.isfinite(shift).all():
             raise ValueError("缺少有效侧发重心，不能计作零位移")
-        stats[f"{name}_shift"] = float(shift.mean())
-        stats[f"{name}_above"] = float(shift[:, :stop].mean())
-        stats[f"{name}_below"] = float(shift[:, stop:].mean())
-    return stats
+        above, below = float(shift[:, :stop].mean()), float(shift[:, stop:].mean())
+        shifts[name] = (above, below)
+        if name in ("soft", "wave", "late"):
+            stats[f"{name}_shift"] = float(shift.mean())
+            stats[f"{name}_above"] = above
+            stats[f"{name}_below"] = below
+    return stats, review_onset(tips, cutoff, shifts)
 
 
-def check(folder: Path, row: dict, c: Canvas, labels: np.ndarray, board: Image.Image) -> dict:
+def check(folder: Path, row: dict, c: Canvas, labels: np.ndarray, board: Image.Image) -> tuple[dict, list]:
     p = propose(c, labels)
     if row["anchors"] != asdict(p.anchors) or [t["seed"] for t in row["trials"]] != list(SEEDS):
         raise ValueError("几何参数或随机种子不一致")
@@ -78,9 +104,11 @@ def check(folder: Path, row: dict, c: Canvas, labels: np.ndarray, board: Image.I
         guides[name] = rgb
         entry["guides"][name] = thumbnail(rgb)
     onset = row["geometry"]["late"]["onset_y"]
+    cutoff = (row["geometry"]["short"]["tip_y"] + p.anchors.chin)/2
     stop = int(np.ceil(onset))
     np.testing.assert_array_equal(guides["late"][:stop], guides["straight"][:stop])
     stats = []
+    reviews = []
     for t in row["trials"]:
         seed = t["seed"]
         if set(t["methods"]) != set(STUDY):
@@ -101,14 +129,18 @@ def check(folder: Path, row: dict, c: Canvas, labels: np.ndarray, board: Image.I
             images[name] = rgb
         entry["images"][seed] = {k: thumbnail(v) for k, v in images.items()}
         if len(images) == len(STUDY):
-            stats.append({"seed": seed, **measure(c, p, onset, images)})
+            measured, review = measure(c, p, onset, cutoff, images)
+            stats.append({"seed": seed, **measured})
+            reviews.append({"seed": seed, **review})
+        else:
+            reviews.append({"seed": seed, "filtered": sorted(set(STUDY)-set(images))})
         if seed == 42 and folder.name in EXAMPLES:
             line = (c.base, guides["straight"], images["straight"], guides["wave"], images["wave"])
             for i, pixels in enumerate(line):
                 tile = Image.fromarray(pixels).resize((224, 280), Image.Resampling.LANCZOS)
                 board.paste(tile, (12+i*232, 55+EXAMPLES.index(folder.name)*290))
     entry["stats"] = stats
-    return entry
+    return entry, reviews
 
 
 def export(portraits: Path, works: Path, dev: Path, other: Path, out: Path, font: str) -> None:
@@ -120,6 +152,7 @@ def export(portraits: Path, works: Path, dev: Path, other: Path, out: Path, font
         draw.text((124+i*232, 28), label, font=ImageFont.truetype(font, 18), anchor="mm", fill="#343533")
     gallery: dict[str, dict] = {}
     results = {}
+    reviews = {}
     for group, directory in (("other", other), ("previous", dev)):
         run = json.loads((directory/"run.json").read_bytes())
         if (run["group"] != group or run["drafts"] or run["prompt"] != PROMPT
@@ -139,10 +172,12 @@ def export(portraits: Path, works: Path, dev: Path, other: Path, out: Path, font
                 raise ValueError("验证人物或底稿不匹配")
             if "rejected" in row:
                 gallery[f] = {"rejected": row["rejected"], "base": thumbnail(c.base)}
+                reviews[f] = {"group": group, "rejected": row["rejected"]}
                 continue
             with Image.open(portraits/f/"labels.png") as im:
                 labels = np.array(im)
-            gallery[f] = check(directory/f, row, c, labels, board)
+            gallery[f], trials = check(directory/f, row, c, labels, board)
+            reviews[f] = {"group": group, "trials": trials}
             cases[f] = gallery[f]["stats"]
         paired = [trials for trials in cases.values() if trials]
         summary = {}
@@ -158,6 +193,7 @@ def export(portraits: Path, works: Path, dev: Path, other: Path, out: Path, font
     out.mkdir(parents=True, exist_ok=False)
     board.save(out/"guides.png")
     (out/"metrics.json").write_text(json.dumps(results, indent=2, allow_nan=False), "utf-8")
+    (out/"review.json").write_text(json.dumps(reviews, indent=2, ensure_ascii=False, allow_nan=False), "utf-8")
     payload = json.dumps({"people": gallery, "texts": STUDY}, ensure_ascii=False).replace("<", "\\u003c")
     template = Path(__file__).with_name("guides.html").read_text("utf-8")
     (out/"index.html").write_text(template.replace("__GALLERY__", payload), "utf-8")

@@ -42,4 +42,4 @@ include = ["src", "scripts", "probe.py", "tests"]
 
 [tool.ty.analysis]
 # 轻量安装不含训练依赖；装有 stroke 时仍解析并检查 Torch 类型。
-allowed-unresolved-imports = ["torch", "torch.nn", "cv2", "diffusers"]
+allowed-unresolved-imports = ["torch", "torch.nn", "cv2", "diffusers", "transformers"]

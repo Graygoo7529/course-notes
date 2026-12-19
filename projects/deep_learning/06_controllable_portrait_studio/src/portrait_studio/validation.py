@@ -1,4 +1,4 @@
-"""05 首轮已配准 CUHK 资产的只读入口。只开放 19 对验证图，不从目录名推断划分。"""
+"""05 已配准 CUHK 资产的只读入口。验证与结构训练各用独立清单摘要，不开放测试图。"""
 
 from dataclasses import dataclass
 from hashlib import file_digest, sha256
@@ -16,6 +16,7 @@ from .generators import GatedUNetGenerator, ResFCNGenerator
 
 
 PAIRS_HASH = "f0b34e3e696fad7284b48f599f7803a7d8312f9fc1a8e0c06c24905459899814"
+TRAIN_HASH = "d5ab2ac536cba13f8f6866b06224d1c95f20992b98c023bcc388b681312b961b"
 WEIGHTS = {
     "cnn": ("cnn", "b5dadd021a70b66adc03ab6c059b4c2ff74019a1a817d5e55ff3cb916f3ed87d"),
     "unet": ("unet-gn", "d0aae7c54d8eaa032ef87130c89512b88ef6d39d4f5e9598488b88b7cd08e843"),
@@ -59,6 +60,14 @@ def _input(data: bytes, mode: str) -> torch.Tensor:
 
 
 def validation_pairs(root: Path) -> list[Pair]:
+    return _pairs(root, training=False)
+
+
+def training_pairs(root: Path) -> list[Pair]:
+    return _pairs(root, training=True)
+
+
+def _pairs(root: Path, *, training: bool) -> list[Pair]:
     data = local(root, "data/splits/cuhk_subject_splits.json").read_bytes().replace(b"\r\n", b"\n")
     if sha256(data).hexdigest() != SPLIT_HASH:
         raise ValueError("CUHK 划分校验失败")
@@ -68,7 +77,7 @@ def validation_pairs(root: Path) -> list[Pair]:
         raise ValueError("划分数量或身份互斥检查失败")
     inputs = []
     digest = sha256()
-    for row in split["val"]:
+    for row in split["train" if training else "val"]:
         files = []
         for key in ("photo_relpath", "sketch_relpath"):
             rel = Path("data/processed/cuhk_256") / Path(row[key]).with_suffix(".png")
@@ -76,8 +85,8 @@ def validation_pairs(root: Path) -> list[Pair]:
             digest.update(sha256(raw).digest())
             files.append(raw)
         inputs.append((row["subject_id"], *files))
-    if digest.hexdigest() != PAIRS_HASH:
-        raise ValueError("验证图像内容或顺序与登记版本不符")
+    if digest.hexdigest() != (TRAIN_HASH if training else PAIRS_HASH):
+        raise ValueError("图像内容或顺序与登记版本不符")
     return [Pair(name, _input(x, "RGB"), _input(y, "L"), sha256(x).hexdigest()) for name, x, y in inputs]
 
 

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一句“不要大波浪”，两种理解</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--delta-bg,#f6f5ee);color:var(--delta-fg,#253836);
+font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;--rule:var(--delta-border,#ced6d3);--ink:var(--delta-accent,#17665b);--muted:var(--delta-muted,#536e6a)}
+main{max-width:1140px;margin:auto;padding:clamp(14px,3vw,34px)}header{border-top:3px solid var(--ink);padding-top:16px}
+small{color:var(--ink);letter-spacing:.12em;font:bold 12px monospace}h1{font:600 clamp(24px,4vw,38px)/1.4 Georgia,"SimSun",serif;margin:8px 0}
+p,footer{color:var(--muted);margin:6px 0}footer{font-size:13px;margin-top:22px}
+nav,section{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0}
+button,select{color:inherit;background:var(--delta-surface,white);font:inherit;font-size:14px;border:1px solid var(--rule);padding:6px 11px;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{color:var(--delta-bg,white);background:var(--ink);border-color:var(--ink)}
+button:enabled:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+article{border-block:1px solid var(--rule);padding:12px 0;margin:18px 0}strong{font-size:18px;color:var(--ink)}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}figure{margin:0;text-align:center}
+figcaption{font-size:14px;padding-top:6px}img,.missing{display:block;width:100%;aspect-ratio:4/5;border-radius:4px}
+.missing{display:grid;place-items:center;background:var(--delta-surface,#eee);color:var(--delta-warning,#a15533)}
+@media(max-width:760px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}figure:first-child{grid-column:1/-1;width:min(45%,162px);justify-self:center}}
+</style>
+<main>
+<header><small>19　/　可控人像画室　·　E7</small>
+<h1>一句“不要大波浪”，两种理解</h1>
+<p>同一幅底稿、同一套结构网络和画笔，换掉读中文的模型。先看草稿，再看扩散是否延续了错误。</p></header>
+<nav><label>人物 <select id="who"></select></label><button id="prev">上一位</button><button id="next">下一位</button></nav>
+<section id="choices"></section>
+<article aria-live="polite"><strong id="text"></strong><p id="note"></p></article>
+<div id="grid"></div>
+<footer>课程验证集 · 离线回放，不是在线作画。两路均使用同一 G2 模型、监督版画笔与 SD 1.5，扩散种子 42。BGE 用 36 句拟合读出层，Qwen 使用含对照句的 144 句；不仅是底座不同。成图只说明这批实验的表现，不能证明已经掌握否定句。</footer>
+</main>
+<script>
+const data=__DATA__;
+const el=k=>document.getElementById(k), who=el('who'), grid=el('grid');
+let selected='negated';
+const options={
+ negated:['否定 · 只要直发','先比较「直发」与「全段波浪」，再切回本句。哪个模型把不要的形状画出来了？'],
+ straight:['直发','参照：下巴长度、没有额外波浪。'],
+ wave:['全段波浪','参照：下巴长度、明显卷度。'],
+ held:['留出组合','训练中见过唇线，也见过微卷，但没有见过两者的组合。'],
+ late:['耳下才弯','未见改写。检查耳上是否相对平直、耳下是否有起伏。'],
+ metaphor:['比喻 · 熨平','未见改写。注意“熨平”是否被正确理解为拉直。']
+};
+for(const [id,row] of Object.entries(data.people))who.add(new Option(id+(row.reason?' · 暂停':''),id));
+who.value='m-024-01';
+for(const [key,[label]] of Object.entries(options)){
+ const btn=document.createElement('button');btn.textContent=label;btn.value=key;
+ btn.onclick=()=>{selected=key;update()};el('choices').append(btn);
+}
+function tile(label,url){
+ const figure=document.createElement('figure'),caption=document.createElement('figcaption');
+ const item=document.createElement(url?'img':'div');
+ if(url){item.src=url;item.alt=label}else{item.className='missing';item.textContent='已过滤 · 未补抽'}
+ caption.textContent=label;figure.append(item,caption);grid.append(figure);
+}
+function update(){
+ const row=data.people[who.value];grid.replaceChildren();tile('原素描',row.base);
+ for(const b of document.querySelectorAll('section button')){
+  b.setAttribute('aria-pressed',String(selected===b.value));b.disabled=!!row.reason;
+ }
+ el('text').textContent=row.reason?'暂停提案':'「'+data.texts[selected]+'」';
+ el('note').textContent=row.reason||options[selected][1];
+ if(!row.reason)for(const [key,label] of [['bge','BGE'],['qwen','Qwen']]){
+  const [draft,result]=row[key][selected];tile(label+' · 草稿',draft);tile(label+' · 成图',result);
+ }
+}
+who.onchange=update;
+for(const [k,n] of [['prev',-1],['next',1]])el(k).onclick=()=>{
+ who.selectedIndex=(who.selectedIndex+n+who.length)%who.length;update();
+};
+update();
+</script>
+</html>

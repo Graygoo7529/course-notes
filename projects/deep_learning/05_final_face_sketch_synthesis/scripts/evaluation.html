@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同一张脸，六条生成路线</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:var(--delta-fg,#223833);background:var(--delta-bg,#faf9f4);--ink:var(--delta-accent,#106458);--rule:var(--delta-border,#d4dcd6);--muted:var(--delta-muted,#586b65);--tile:var(--delta-surface,#fff)}
+main{max-width:1200px;margin:auto;padding:clamp(13px,3vw,32px)}header{border-top:3px solid var(--ink);padding-top:14px}
+small{color:var(--ink);font:bold 12px monospace;letter-spacing:.12em}h1{font:600 clamp(22px,4vw,36px)/1.35 Georgia,SimSun,serif;margin:10px 0}h2{font-size:18px;margin:22px 0 6px}
+p,footer{color:var(--muted);margin:6px 0}nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;align-items:center}
+button,select{background:var(--tile);color:inherit;border:1px solid var(--rule);border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--delta-bg,white);border-color:var(--ink)}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;margin:16px auto}
+figure{margin:0;text-align:center}img,.filtered{width:100%;aspect-ratio:204/256;border-radius:4px;display:block;background:white;object-fit:contain}
+.filtered{display:grid;place-items:center;color:var(--delta-warning,#9d4519);background:var(--tile)}figcaption{font-weight:600;margin-top:5px}figure span{font:12px monospace;color:var(--muted)}
+#scroller{overflow:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;width:100%}
+td,th{padding:6px 10px;border-bottom:1px solid var(--rule)}td:first-child,th:first-child{text-align:left;padding-left:2px}
+.best{color:var(--ink);font-weight:bold}footer{margin-top:15px;font-size:12px}
+@media(max-width:520px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}button,select{padding:5px 8px}}
+</style>
+<main>
+<header><small>CUHK STUDENT　/　验证集 · 离线报告</small>
+<h1>同一张脸，六条生成路线</h1>
+<p>先固定重绘强度，看初稿决定了什么；再固定初稿，看增加去噪步数换来了什么。</p></header>
+<nav><label>验证人物 <select id="person"></select></label><button id="prev">上一个</button><button id="next">下一个</button></nav>
+<nav id="tabs"><button value="control">结构与强度</button><button value="all">全部路线</button><button value="seeds">换种子</button><button value="vector">线稿与 SVG</button></nav>
+<nav id="choices"></nav>
+<section id="grid"></section><p id="note"></p>
+<h2 id="title"></h2><div id="scroller"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<footer>图下为单图 SSIM / LPIPS。表格按人等权，参数和计分均不随人物选择改变。缩略图仅供比较，评分来自 204×256 无损灰度稿。FID 每组样本很少，只作探索。被过滤的结果没有补抽，未计入质量均值。仅供本机课程研究，不代表正式测试。</footer>
+</main>
+<script>
+const d=__DATA__,el=k=>document.getElementById(k),who=el("person"),fixed=x=>x.toFixed(2);
+const names={photo:"源照片",artist:"画师稿",cnn:"Res-FCN",unet:"门控 U-Net",gan:"cGAN",
+ sd:"SD "+fixed(d.photo),lora:"LoRA "+fixed(d.photo),fusion:"融合 "+fixed(d.fusion),fusion_equal:"融合 "+fixed(d.photo)+" · 对照",
+ binary:"自适应二值",svg:"SVG 矢量"};
+let tab="control",route="fusion";
+for(const id of Object.keys(d.people))who.add(new Option(id,id));
+function tile(key,title){
+ const person=d.people[who.value],url=person.images[key],scores=person.values[key];
+ const f=document.createElement("figure"), label=document.createElement("figcaption"), m=document.createElement("span");
+ if(url){const im=new Image();im.src=url;im.alt=title;f.append(im)}
+ else{const empty=document.createElement("div");empty.className="filtered";empty.textContent="已过滤 · 未补抽";f.append(empty)}
+ label.textContent=title;m.textContent=scores?scores.map(x=>x.toFixed(4)).join(" / "):"";
+ f.append(label,m);el("grid").append(f);
+}
+function render(){
+ const many=tab==="seeds",vec=tab==="vector",g=el("grid"),row=d.people[who.value];
+ for(const b of el("tabs").children)b.setAttribute("aria-pressed",String(b.value===tab));
+ g.replaceChildren();el("choices").replaceChildren();
+ if(many){
+  for(const key of ["sd","lora","fusion"]){
+   const b=document.createElement("button");b.textContent=names[key];b.setAttribute("aria-pressed",String(route===key));
+   b.onclick=()=>{route=key;render()};el("choices").append(b);
+  }
+  for(const seed of d.seeds)tile(seed===d.primary?route:route+"_"+seed,"种子 "+seed);
+ }else{
+  const keys=vec?["gan","binary","svg"]:tab==="all"?["artist",...Object.keys(d.main)]:["artist","lora","gan","fusion","fusion_equal"];
+  if(row.images.photo)keys.unshift("photo");
+  for(const k of keys)tile(k,names[k]);
+ }
+ el("note").textContent=({control:"LoRA 从灰度照片开始；两张融合图都从同一张 cGAN 开始。检查纸白、眼形、发际线和上沿是否多出字样。",
+ all:"主种子 "+d.primary+"。最后一列是附加的等强度对照，不是第七个独立训练模型。",
+ seeds:"同一人物四个固定种子。两两差异小表示更稳定，不自动代表画得更好。",
+ vector:"这里的 SVG 来自 cGAN 灰稿二值化后的轮廓拟合，不是画师的原始笔画。可放大页面核对细线。"}[tab]);
+ const columns=many?["mae","lpips","style_spread"]:["mae","psnr","ssim","lpips","fid","white"];
+ const titles=many?["路线","种子间 MAE","LPIPS-Div","风格离散","过滤 / 调用"]:["路线","MAE ↓","PSNR ↑","SSIM ↑","LPIPS ↓","FID ↓","留白","耗时 P50"];
+ el("title").textContent=many?"四个种子均完整 · "+d.diversity.common_ids.length+" 人":"主种子与附加对照共同有效 · "+d.main.gan.n+" 人";
+ const head=document.createElement("tr");el("head").replaceChildren(head);
+ for(const title of titles){let th=document.createElement("th");th.textContent=title;head.append(th)}
+ el("body").replaceChildren();
+ const keys=many?["sd","lora","fusion"]:Object.keys(d.main);
+ for(const k of keys){
+  const tr=document.createElement("tr"),r=many?d.diversity[k].common:d.main[k],t=d.timing[k];
+  tr.insertCell().textContent=names[k];
+  for(const col of columns){
+   const td=tr.insertCell(),v=r[col];
+   td.textContent=v===null?"—":col==="white"?fixed(100*v)+"%":v.toFixed(["psnr","fid"].includes(col)?2:4);
+   if(!many&&col!=="white"&&v!==null){
+    const valid=keys.map(key=>d.main[key][col]).filter(x=>x!==null);
+    if(v===(["ssim","psnr"].includes(col)?Math.max(...valid):Math.min(...valid)))td.className="best";
+   }
+  }
+  tr.insertCell().textContent=many?t.filtered+" / "+t.n:fixed(t.p50_ms)+" ms";el("body").append(tr);
+ }
+}
+who.onchange=render;
+for(const [k,step] of [["prev",-1],["next",1]])el(k).onclick=()=>{who.selectedIndex=(who.selectedIndex+step+who.length)%who.length;render()};
+for(const b of el("tabs").children)b.onclick=()=>{tab=b.value;render()};render();
+</script>
+</html>

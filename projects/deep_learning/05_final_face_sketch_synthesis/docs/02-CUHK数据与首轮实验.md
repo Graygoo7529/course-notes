@@ -74,4 +74,4 @@ SD 使用 [SD 1.5 镜像](https://huggingface.co/stable-diffusion-v1-5/stable-di
 
 本机 `outputs/pilot/` 下的 `cnn`、`unet-gn`、`gan-gn`、`lora` 为当前权重；`unet` 和 `gan` 是保留的 InstanceNorm 首版。`validation/` 和 `equal-strength/` 是两次完整评测，分别有 111 和 112 份有效输出。每个目录的 `comparison.png` 展示清单前六人，`summary.json` 记录过滤情况，`scores.csv` 可按 `id` 和 `route` 复核。不同评测的 `common_means` 只取各自目录的交集，跨目录时还需再次按 `id` 求交。
 
-当前只做了单随机种子的先导实验。独立测试、FID/LPIPS、多种子多样性、风格一致性和最终报告尚未完成。后续先检查画师稿页眉残留与生成器局部失真，再冻结推理参数；不要用测试集选择重绘强度。
+本章仅为单随机种子的先导实验。后续[六路统一验证](08-六路统一验证与训练复现.md)已补重训、FID/LPIPS、多种子多样性、风格一致性及页眉残留诊断；正式测试和最终报告仍未完成。不要用测试集选择重绘强度。

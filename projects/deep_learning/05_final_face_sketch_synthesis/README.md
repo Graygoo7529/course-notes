@@ -2,6 +2,7 @@
 
 《深度学习应用》期末综合考核项目。用 CUFS 中的 **CUHK Student 188 对**照片与画师素描，训练 Res-FCN、门控 U-Net、条件 PatchGAN 和 Stable Diffusion 1.5 风格 LoRA。最后尝试把 cGAN 输出作为扩散重绘的起点，比较灰度素描、二值线稿和 SVG。
 
+- **期末第一阶段**：[六路统一验证、重训和感知指标](docs/08-六路统一验证与训练复现.md) · [复现实验命令](#六路统一验证) · 本机 `outputs/repro-21/val-report.html`。19 人验证，尚未开 38 人正式测试。
 - **整体画风切换**：[铅笔素描、透明水彩、彩色漫画与 LoRA 开关对照](docs/07-跨媒介LoRA与整体画风切换.md) · 本机生成后打开 `outputs/media/portraits/index.html`
 - **整体技术路线**：[架构、可编辑笔画的训练与局部重绘](docs/06-整体架构与可编辑笔画.md)（区分已跑通的路线、单图小实验和下一步设计）
 - **素描画笔**：[FS2K 加训对照与自然语言笔触设计](docs/05-FS2K加训与画笔控制.md)
@@ -16,8 +17,8 @@
 在本项目根目录执行。锁定环境为 Windows AMD64、Python 3.12、PyTorch 2.10 CUDA 12.8。原始数据、处理后图像、底座和实验输出分别位于 `data/raw/`、`data/processed/`、`checkpoints/`、`outputs/`，均不进 Git。保留轻量的 JSON/CSV 划分清单。
 
 ```powershell
-# 只做前三条配对路线可用 uv sync --locked；完整工程检查和 SD 需 diffusion 依赖
-uv sync --locked --extra diffusion
+# 只做前三条配对路线可用 uv sync --locked；完整检查、SD 生成与感知计分使用两个 extra
+uv sync --locked --extra diffusion --extra metrics
 uv run python -m ty check
 uv run python -m unittest discover -s tests -v
 uv run python scripts/check_env.py --require-cuda
@@ -65,6 +66,27 @@ uv run --extra diffusion python scripts/evaluate.py @models --lora "$root/lora" 
 
 打开 `comparison.png` 查看固定前六人。`scores.csv` 为逐人指标，`summary.json` 记录各自分母、被过滤项与共同样本均值。每个样本目录中包含原图、画师稿、各模型灰度图、`*_binary.png` 与 `.svg`，扩散结果另存 `*_native.png`。不把被过滤的占位图计入统计。脚本面向已配准的配对数据，不对任意生活照自动做人脸定位。
 
+## 六路统一验证
+
+先按上文准备数据、SD 1.5 和四组自训权重。以下命令在 `05` 根目录用 PowerShell 运行，默认验证；每次换新输出路径。使用本机这次重训的权重时将 `$root` 设为 `outputs/repro-21`。离线重算已有结果只需最后两条命令和已校验的感知权重，不需要重跑生成器。
+
+```powershell
+uv sync --locked --extra diffusion --extra metrics
+# 仅首次取权重需联网，约 340 MB；省略 --download 只检查本地缓存和前向
+uv run --locked --extra metrics python scripts/prepare_metrics.py --download
+$root = "outputs/repro"
+$models = @("--cnn", "$root/cnn/best.pt", "--unet", "$root/unet-gn/best.pt", "--gan", "$root/gan-gn/best.pt")
+$v = "$root/val-matrix"
+$m = "$root/val-scores"
+uv run --locked --extra diffusion python scripts/evaluate.py @models --lora "$root/lora" --out $v --multiseed --equal-strength-control
+uv run --locked --extra metrics python scripts/score_evaluation.py $v --out $m
+uv run python scripts/export_evaluation.py $v $m --out "$root/validation.html"
+```
+
+- `--multiseed`：三路扩散按配置跑 42、1024、2026、3407，主种子不重复，三路配对模型每人只跑一次。`--equal-strength-control` 另跑主种子 0.60 融合，不混入 0.35 组。单种子也可单独计分。`evaluate.py` 的原 `scores.csv` 与 `means` 仍是生成时的快速指标，配对模型使用浮点输出。
+- **报告用 `$m/summary.json`**：在同一批无损 8 位灰度稿上重新计算全部质量指标。`common` 为六路交集，`with_control.common` 加入强度对照；`available` 按各路实际分母。`cases.csv` 包含过滤项，`diversity.csv` 按人列有效种子。`--device cuda` 可选，默认在 CPU 计分。旧先导输出没有逐次摘要，不作为本版计分输入。
+- 离线页只接受含等强度对照和多种子的**验证集**，默认不嵌入照片。显式 `--photos` 可生成含源图的本地版；图片、网页和权重均不入 Git，不公开分发。
+
 ## 从首轮结果重建报告素材
 
 ```powershell
@@ -87,7 +109,7 @@ uv run python scripts/fit_strokes.py --device cpu --out outputs/report/stroke-fi
 ├── configs/
 │   └── default.toml                     # 统一数据路径、模型结构、GAN/LoRA/融合与矢量化超参数
 ├── docs/
-│   └── 01～07 与架构 SVG                 # 原计划、实测、报告素材、风格实验和整体方案
+│   └── 01～08 与架构 SVG                 # 原计划、实测、报告素材、风格实验和统一验证
 ├── src/face_sketch/
 │   ├── config.py                        # 强类型不可变实验配置契约
 │   ├── data/
@@ -108,7 +130,8 @@ uv run python scripts/fit_strokes.py --device cpu --out outputs/report/stroke-fi
 │   │   ├── feature_loss.py              # 多尺度 U-Net 结构特征损失与判别器中间层特征匹配 (Feature Matching)
 │   │   └── adversarial.py               # LSGAN / BCE / Hinge 对抗损失与历史假样本重放缓冲池
 │   ├── evaluation/
-│   │   └── metrics.py                   # PSNR、高斯窗 SSIM 与多随机种子采样多样性统计
+│   │   ├── metrics.py                   # PSNR、高斯窗 SSIM 与多随机种子采样多样性统计
+│   │   └── perceptual.py / cohort.py     # LPIPS、FID、风格与配对统计
 │   └── postprocess/
 │       └── vectorize.py                 # 局部自适应连通去噪二值化 + 三次贝塞尔曲线拟合导出 SVG
 ├── scripts/
@@ -118,6 +141,7 @@ uv run python scripts/fit_strokes.py --device cpu --out outputs/report/stroke-fi
 │   ├── audit_styles.py / compare_styles.py / style_gallery.html
 │   ├── report_materials.py
 │   ├── fit_strokes.py                   # 从训练画稿的眉眼局部拟合可编辑线段
-│   └── evaluate.py
+│   ├── evaluate.py / prepare_metrics.py / score_evaluation.py
+│   └── export_evaluation.py / evaluation.html
 └── tests/                               # 核心数据流、算子形状梯度与矢量化契约测试
 ```

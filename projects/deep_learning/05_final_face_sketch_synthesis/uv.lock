@@ -145,6 +145,7 @@ diffusion = [
 ]
 metrics = [
     { name = "lpips" },
+    { name = "pytorch-fid" },
     { name = "scipy" },
 ]
 
@@ -157,11 +158,12 @@ dev = [
 requires-dist = [
     { name = "accelerate", marker = "extra == 'diffusion'", specifier = ">=1.2" },
     { name = "diffusers", marker = "extra == 'diffusion'", specifier = ">=0.32" },
-    { name = "lpips", marker = "extra == 'metrics'", specifier = ">=0.1.4" },
+    { name = "lpips", marker = "extra == 'metrics'", specifier = "==0.1.4" },
     { name = "numpy", specifier = ">=2,<3" },
     { name = "opencv-python", specifier = ">=4.10,<5" },
     { name = "peft", marker = "extra == 'diffusion'", specifier = ">=0.14" },
     { name = "pillow", specifier = ">=11,<13" },
+    { name = "pytorch-fid", marker = "extra == 'metrics'", specifier = "==0.3.0" },
     { name = "safetensors", marker = "extra == 'diffusion'", specifier = ">=0.4" },
     { name = "scipy", marker = "extra == 'metrics'", specifier = ">=1.14" },
     { name = "torch", specifier = "==2.10.0", index = "https://download.pytorch.org/whl/cu128" },
@@ -475,6 +477,22 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/49/2e/ced460408999b33da6b31b0021b0f37d329e202d4169aeb164493778f25b/pygments-2.21.0.tar.gz", hash = "sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c", size = 5005329, upload-time = "2026-08-17T08:02:48.824Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl", hash = "sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9", size = 1250147, upload-time = "2026-08-17T08:02:44.912Z" },
+]
+
+[[package]]
+name = "pytorch-fid"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "scipy" },
+    { name = "torch" },
+    { name = "torchvision" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/72/0b/09c4ac404e57b91688c97120b4194205c9813b0b9c263469cf28e3d74569/pytorch-fid-0.3.0.tar.gz", hash = "sha256:1c80d112c9cf5ebcbcc428a0b7ea615c302805ad6780ec29e8e2955ba31571c8", size = 16071, upload-time = "2023-01-05T17:29:15.594Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/dd/2b/e8c875b9380f34c70d4b5d98deaaa8bcac4922388efad08a72cf129118ee/pytorch_fid-0.3.0-py3-none-any.whl", hash = "sha256:0e1d4fe66441a8dff2a2aca31394e9389fb197dfeff046f2f971f271d4137767", size = 15488, upload-time = "2023-01-05T17:29:13.649Z" },
 ]
 
 [[package]]

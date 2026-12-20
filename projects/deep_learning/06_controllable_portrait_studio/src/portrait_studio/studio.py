@@ -1,6 +1,6 @@
 """单写者的离线作品包。底图、裁剪区与笔库只建一次；版本只改变图层参数和指针。"""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -55,6 +55,9 @@ class Studio:
         if canvas.background is not None:
             Image.fromarray(canvas.background).save(root / "background.png")
             files.append("background.png")
+        if canvas.paper_candidate is not None:
+            Image.fromarray(canvas.paper_candidate).save(root / "paper-candidate.png")
+            files.append("paper-candidate.png")
         first = {"parent": None, "layer": asdict(Layer()), "pixels": sha256(canvas.base.tobytes()).hexdigest()}
         _save_json(root / "project.json", {
             "format": 2 if canvas.background is not None else 1,
@@ -70,13 +73,16 @@ class Studio:
         files = ["base.png", "hair.png", "lock.png", "bank.json"]
         if state["format"] == 2:
             files.append("background.png")
+        if "paper-candidate.png" in state["assets"]:
+            files.append("paper-candidate.png")
         for name in files:
             if state["assets"][name] != _digest(root / name):
                 raise ValueError(f"作品资产校验失败：{name}")
         with Image.open(root / "base.png") as image:
             bg = read_mask(root / "background.png") if state["format"] == 2 else None
+            extra = read_mask(root / "paper-candidate.png") if "paper-candidate.png" in files else None
             self.canvas = Canvas(np.array(image), read_mask(root / "hair.png"),
-                                 read_mask(root / "lock.png"), state["source"], bg)
+                                 read_mask(root / "lock.png"), state["source"], bg, extra)
         self.highlight = {"watercolor": (0.25, 0.62, 0.70), "comic": (1.0, 0.72, 0.20)}.get(
             self.canvas.source.get("medium"))
         bank = json.loads((root / "bank.json").read_text(encoding="utf-8"))
@@ -98,6 +104,34 @@ class Studio:
                 "versions": [{"revision": i, "parent": v["parent"], **v["layer"]}
                              for i, v in enumerate(state["versions"])]}
 
+    def _paper(self, reviewed: bool) -> np.ndarray:
+        c = self.canvas
+        if c.background is None or (reviewed and c.paper_candidate is None):
+            raise Refusal("missing_region", "没有可核对的背景选区")
+        mask = c.background & ~c.lock
+        if reviewed and c.paper_candidate is not None:
+            mask |= c.paper_candidate
+        return mask
+
+    def paper_review(self, base: int) -> tuple[str, Image.Image]:
+        """绿色为当前允许区，橙色只作提议。凭据绑定此版像素、选区与用途。"""
+        state = self._state()
+        if type(base) is not int or base != state["current"]:
+            raise Refusal("stale_revision", "作品版本已改变，请重新核对范围")
+        if state["versions"][base]["layer"].get("background", "reset") != "reset":
+            raise Refusal("existing_background", "先恢复底稿背景，再核对补充范围")
+        mask = self._paper(True)
+        extra = self.canvas.paper_candidate
+        assert extra is not None
+        pixels = self._restore(state["versions"][base])
+        overlay = pixels.copy()
+        for region, color in ((mask & ~extra, [40, 210, 155]), (extra, [254, 148, 34])):
+            overlay[region] = 0.30*pixels[region] + 0.70*np.array(color)
+        digest = sha256(f"quiet:{self.root.name}:{base}:".encode())
+        for data in (pixels, mask, extra):
+            digest.update(data.tobytes())
+        return digest.hexdigest(), Image.fromarray(overlay)
+
     def _render(self, layer: Layer, *, require_visible: bool = False) -> np.ndarray:
         c = self.canvas
         base = c.base
@@ -106,9 +140,8 @@ class Studio:
             sidehair = Landmarks(**c.source["sidehair"]) if "sidehair" in c.source else None
             base = paint_finish(base, c.hair & ~c.lock, recipe, sidehair=sidehair)
         if layer.background != "reset":
-            if c.background is None:
-                raise ValueError("当前作品没有背景选区")
-            base = backdrop(base, c.background & ~c.lock, layer.background)
+            reviewed = layer.background == "quiet_reviewed"
+            base = backdrop(base, self._paper(reviewed), "quiet" if reviewed else layer.background)
         return render(base, layer.active(self.bank), writable=c.hair & ~c.lock,
                       require_visible=require_visible, highlight=self.highlight)
 
@@ -135,10 +168,14 @@ class Studio:
     def preview(self, plan: Plan) -> dict:
         return self.preview_request(Request(None, (plan,), False))
 
-    def preview_request(self, request: Request) -> dict:
+    def preview_request(self, request: Request, *, review_id: str | None = None) -> dict:
         """一个请求产生一个候选；逐项检查成功后才写入，防止混合明暗操作互相抵消。"""
         state = self._state()
-        pending, after, change = self._evaluate(request, state)
+        if review_id is not None:
+            if (request.operations != (Plan(state["current"], "quiet", 1, "background"),)
+                    or not request.protect_eyes or self.paper_review(state["current"])[0] != review_id):
+                raise Refusal("stale_region", "请重新核对范围，仅可用于本次背景减纹理")
+        pending, after, change = self._evaluate(request, state, reviewed=review_id is not None)
         pending["id"] = uuid4().hex
         Image.fromarray(after).save(self.root / "preview.png")
         Image.fromarray(change).save(self.root / "diff.png")
@@ -155,7 +192,7 @@ class Studio:
         record, pixels, _ = self._evaluate(request, self._state())
         return record, pixels
 
-    def _evaluate(self, request: Request, state: dict) -> tuple[dict, np.ndarray, np.ndarray]:
+    def _evaluate(self, request: Request, state: dict, *, reviewed: bool = False) -> tuple[dict, np.ndarray, np.ndarray]:
         if request.style:
             raise Refusal("new_artwork", "整体画风需用 paint 从原照片另建作品，不覆盖当前版本")
         if not request.operations:
@@ -171,9 +208,12 @@ class Studio:
         for plan in request.operations:
             if type(plan.base_revision) is not int or plan.base_revision != state["current"]:
                 raise Refusal("stale_revision", "计划过时，请基于当前版本重新预览")
+            restoring = layer.background == "quiet_reviewed" and plan.action == "reset"
             layer = apply(plan, layer, len(self.bank))
+            if reviewed:
+                layer = replace(layer, background="quiet_reviewed")
             background = plan.target == "background"
-            region = c.background if background else c.hair
+            region = self._paper(reviewed or restoring) if background else c.hair
             if region is None or not (region & ~c.lock).any():
                 raise Refusal("missing_region", "当前作品缺少可靠的目标选区")
             allowed |= region

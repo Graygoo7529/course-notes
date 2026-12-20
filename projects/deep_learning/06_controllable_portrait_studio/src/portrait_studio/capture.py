@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -40,10 +41,10 @@ def alignment(eyes: np.ndarray) -> np.ndarray:
     return np.column_stack((linear, [192, 242] - linear @ eyes.mean(axis=0)))
 
 
-def capture(path: Path, detector: Path = YUNET) -> Capture:
+def capture(path: Path | bytes, detector: Path = YUNET) -> Capture:
     import cv2
 
-    with Image.open(path) as image:
+    with Image.open(BytesIO(path) if isinstance(path, bytes) else path, formats=["JPEG", "PNG", "WEBP"]) as image:
         if (image.format not in ("JPEG", "PNG", "WEBP") or getattr(image, "is_animated", False)
                 or image.width*image.height > 24_000_000 or min(image.size) < 128):
             raise ValueError("请用单张 JPG、PNG 或 WebP，短边至少 128 像素，最多 2400 万像素")

@@ -280,7 +280,8 @@ def prompt_for(recipe: Recipe, direction: Direction | None) -> str:
 
 
 @torch.inference_mode()
-def generate(pipe, initial: Image.Image, recipe: Recipe, *, direction: Direction | None = None) -> Image.Image | None:
+def generate(pipe, initial: Image.Image, recipe: Recipe, *, direction: Direction | None = None,
+             strength: float = STRENGTH, weight: float = WEIGHT, seed: int = SEED) -> Image.Image | None:
     """每次重置种子、显式选择适配器，失败或被过滤也不能泄漏上一次风格。"""
     if initial.mode != "RGB" or initial.size != SIZE:
         raise ValueError("起稿尺寸或颜色模式不符")
@@ -291,10 +292,10 @@ def generate(pipe, initial: Image.Image, recipe: Recipe, *, direction: Direction
             pipe.disable_lora()
         else:
             pipe.enable_lora()
-            pipe.set_adapters([recipe.adapter], adapter_weights=[WEIGHT])
+            pipe.set_adapters([recipe.adapter], adapter_weights=[weight])
         result = pipe(image=initial, prompt=prompt_for(recipe, direction), negative_prompt=NEGATIVE,
-                      strength=STRENGTH, num_inference_steps=STEPS, guidance_scale=GUIDANCE,
-                      generator=torch.Generator(device=pipe.device).manual_seed(SEED))
+                      strength=strength, num_inference_steps=STEPS, guidance_scale=GUIDANCE,
+                      generator=torch.Generator(device=pipe.device).manual_seed(seed))
         if not result.nsfw_content_detected or len(result.nsfw_content_detected) != 1:
             raise ValueError("缺少生成结果的过滤状态")
         if result.nsfw_content_detected[0]:

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸上 · S5 画室排练</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--delta-bg,#f7f4ee);color:var(--delta-fg,#302e29);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;--card:var(--delta-surface,#fff);--line:var(--delta-border,#dedbd3);--secondary:var(--delta-muted,#71695d);--ink:#b44627;--soft:#f5e7df}
+html[data-delta-theme=dark] body{--ink:#ffb79f;--soft:#422c25}
+main{max-width:940px;margin:auto;padding:clamp(14px,3vw,32px)}header,nav,.row,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{padding-bottom:17px;border-bottom:1px solid var(--line)}
+small,footer,legend{color:var(--secondary);font-size:12px}h1,h2,p,figure,fieldset{margin:0}h1{font:700 24px serif;letter-spacing:.09em}h2{font:650 20px/1.5 serif}
+.brand{display:flex;align-items:center;gap:12px}.stamp{display:inline-grid;place-items:center;border-radius:12px;width:40px;height:40px;background:#bd4a2b;color:white}
+button,select{cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:42px;background:var(--card);color:inherit;font:inherit;max-width:100%}
+button:hover,select:hover{border-color:var(--ink)}button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);background:var(--soft)}
+.primary{background:#b44326;color:white;border-color:transparent}.actions button{flex:auto}.row{margin:16px 0}
+.workspace{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(285px,1fr);gap:clamp(16px,3vw,32px);align-items:center}
+.mat{background:repeating-linear-gradient(-45deg,#0000 0px 6px,#76664a09 6px 8px),var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.print{margin:auto;width:100%;max-width:388px;aspect-ratio:4/5;position:relative;overflow:hidden;background:white;box-shadow:0 4px 14px #2017001a}
+.print img{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+#left{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}#divider{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:white;box-shadow:0 0 2px #31251b88}
+.badge{position:absolute;top:10px;background:#241f1cd9;border-radius:7px;padding:3px 8px;color:white;font-size:12px}.first{left:10px}.second{right:10px}
+.slider{display:flex;gap:10px;align-items:center;margin-top:12px}.slider input{width:100%;min-width:0;accent-color:#ba4a2c}.slider small{white-space:nowrap}
+aside{display:grid;gap:16px}.tag{color:var(--ink);letter-spacing:.12em;font-size:11px;font-weight:700}
+.bubble{padding:16px;border:1px solid var(--line);background:var(--card);border-radius:4px 18px 18px}.user{justify-self:end;padding:10px 15px;border-radius:18px 18px 4px;background:var(--soft);max-width:90%}
+.figures{font-variant-numeric:tabular-nums;margin:10px 0 4px;color:var(--ink);font-weight:650}
+footer{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
+dialog{border:1px solid var(--line);border-radius:19px;background:var(--card);color:inherit;padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:#1c17147a}dialog label,dialog select{display:block;width:100%;margin:9px 0}dialog p{margin:12px 0}
+[hidden]{display:none!important}
+@media(max-width:690px){.workspace{grid-template-columns:1fr}.print{max-width:265px}aside{gap:10px}.mat{padding:10px}.brand small{display:none}.row{margin:10px 0}button,select{font-size:13px;min-height:40px}.bubble{padding:12px}h1{font-size:20px}}
+</style>
+<main>
+  <header>
+    <div class="brand"><span class="stamp"><svg width="29" height="29" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 15Q26 1 20 10T11 24Q6 28 24 17M21 25l5-3"/></svg></span>
+      <div><h1>纸上</h1><small>PORTRAIT STUDIO　/　S5</small></div></div>
+    <button id="settings">创作设置　⚙</button>
+  </header>
+  <div class="row">
+    <nav aria-label="研究场景"><button id="eyes">01　眼周保真</button><button id="paper">02　背景减纹理</button></nav>
+    <select id="person" aria-label="验证样例与种子"></select>
+  </div>
+  <div class="workspace">
+    <figure class="mat">
+      <div class="print" id="print">
+        <img id="right" alt="待比较版本"><img id="left" alt="原版本"><span id="divider"></span>
+        <span class="badge first" id="before"></span><span class="badge second" id="after"></span>
+      </div>
+      <label class="slider" id="slider"><small>看改后</small><input id="cut" type="range" min="0" max="100" value="48" aria-label="左右对比"><small>看原作</small></label>
+    </figure>
+    <aside>
+      <div><div class="tag" id="phase"></div><h2 id="question"></h2></div>
+      <p class="user" id="utterance"></p>
+      <div class="bubble" role="status"><p id="answer"></p><p class="figures" id="metric"></p><small id="detail"></small></div>
+      <div id="actions" class="actions"></div>
+      <small id="scope"></small>
+    </aside>
+  </div>
+  <footer>交互样机 · 本机验证稿的离线回放，不是实时推理。只展示预选案例，不含源照片。设置与确认仅影响当前页面，不联网、不计费、不写作品。</footer>
+</main>
+<dialog id="dialog">
+  <h2>创作设置</h2><small>界面排练，不切换已完成画稿的来源。</small>
+  <label>艺术提案<select id="adviser"><option value="rules">本地规则</option><option value="qwen">Qwen3 + BGE · 本地</option></select></label>
+  <label>独立核对<select id="decision"><option value="off">关闭 · 保留本地校验</option></select></label>
+  <p id="notice"></p><button id="close" class="primary">返回画室</button>
+</dialog>
+<script>
+const {sketches,comics,advisers,decisions}=__DATA__;
+const $=id=>document.getElementById(id);
+let isPaper=false,step="fused",selected=null;
+const titles={normal:"普通精修",gentle:"全图轻精修",narrow:"窄窗融合",fused:"宽带融合"};
+const set=(id,s)=>$(id).textContent=s;
+function cut(){
+  const pos=Number($("cut").value);
+  $("print").style.setProperty("--cut",pos+"%");
+  $("before").hidden=pos<22;$("after").hidden=pos>78;
+}
+function pair(a,b,left,right,single=false){
+  $("left").src=a;$("right").src=b;set("before",left);set("after",right);
+  $("slider").hidden=$("divider").hidden=single;
+  $("cut").value=single?0:48;cut()
+}
+function button(label,next,primary=false){
+  const el=document.createElement("button");el.textContent=label;
+  if(primary)el.className="primary";
+  if(!isPaper)el.setAttribute("aria-pressed",String(next===step));
+  el.onclick=()=>{if(next==="reviewed"||next==="normal")selected=next;step=next;draw()};
+  $("actions").append(el)
+}
+function draw(){
+  $("actions").replaceChildren();
+  const index=$("person").selectedIndex;
+  if(!isPaper){
+    const v=sketches[index].versions,a=v.normal,b=v[step];
+    pair(a.image,b.image,titles.normal,titles[step]);
+    set("phase","01 / 柔和素描 · 生成前选项");set("question","眼神保住了吗？");set("utterance","保留炭粉质感，眼周尽量像原来。");
+    set("answer",step==="fused"?"眼周用轻精修稿，再补回它自身的细节。头发、衣领等带外像素与普通稿相同。":step==="narrow"?"只在窄窗过渡。留意眼角、鼻梁和镜腿是否留下断线。":"整幅画降低精修强度。看看眼周之外，发丝和衣领是否也变软了。");
+    set("metric",`眼周误差　${a.mae.toFixed(2)} → ${b.mae.toFixed(2)}`);
+    set("detail",`同一眼区内，解析器判作眼镜的像素 ${a.glasses} → ${b.glasses}。这不是实际镜框数量。`);
+    for(const key of ["gentle","narrow","fused"])button(titles[key],key);
+    set("scope","误差参照画师灰度稿，越小仅代表像素越接近。眼周融合需两次精修，不能代替原作锁区。");
+    return
+  }
+  const c=comics[index],original=c.original;
+  set("question","网点还抢眼吗？");set("utterance","背景安静一点，人物不动。");
+  set("scope","覆盖率以原照预测背景向内收 8 像素为参照，不是分割准确率。");
+  if(step==="start"){
+    pair(original,original,"","原稿",true);set("phase","02 / 原稿 · V0");
+    set("answer","可以只处理已确认的背景。网点较密的地方容易被漏掉，也可以先看看补充范围。");
+    set("metric",`默认覆盖 ${(100*c.normal.coverage).toFixed(1)}%`);set("detail","看范围不会修改作品。");
+    button("只试原范围","normal");button("核对补充范围","review",true)
+  }else if(step==="review"){
+    pair(original,c.overlay,"","范围提议",true);set("phase","02 / 核对选区 · 尚未试画");
+    set("answer","绿色是原范围，橙色是找回的网点。请核对发际与肩线，若橙色碰到人物，请退回原范围。");
+    set("metric",`预计覆盖 ${(100*c.normal.coverage).toFixed(1)}% → ${(100*c.reviewed.coverage).toFixed(1)}%`);set("detail","同意仅用于本次减纹理，不开放其他编辑。");
+    button("只试绿色","normal");button("同意橙区并试画","reviewed",true)
+  }else{
+    const item=c[selected],done=step==="done";
+    pair(original,item.image,"原稿",done?"已保留":"试画");
+    set("phase",done?"02 / 模拟确认 · V1":"02 / 待确认 · V0 未变");
+    set("answer",selected==="normal"?"仅处理原范围。请看网点间有哪些没有柔化的细节。":"已将橙色候选纳入这一次试画。请检查边缘是否自然，再决定是否保留。");
+    set("metric",`选区内变化 ${item.checks.inside.toLocaleString()} 像素`);set("detail",`保护区 ${item.checks.protected}，区外 ${item.checks.outside}。覆盖 ${(100*item.coverage).toFixed(1)}%。`);
+    if(done)button("撤销，回到原稿","start",true);else{button("取消","start");button("保留这一版","done",true)}
+  }
+}
+function reset(){
+  step=isPaper?"start":"fused";selected=null;draw()
+}
+function change(paper){
+  isPaper=paper;$("eyes").setAttribute("aria-pressed",String(!paper));$("paper").setAttribute("aria-pressed",String(paper));
+  const items=paper?comics:sketches;
+  $("person").replaceChildren(...items.map(c=>new Option(c.label,c.label)));
+  if(paper)$("person").selectedIndex=Math.max(0,items.findIndex(c=>c.label==="m-061-01"));reset()
+}
+for(const [key,model] of Object.entries(advisers))$("adviser").add(new Option(model,key));
+for(const [key,model] of Object.entries(decisions))$("decision").add(new Option(model,key));
+function notice(){
+  const cloud=[$("adviser").value,$("decision").value].filter(k=>advisers[k]||decisions[k]);
+  set("notice",cloud.length?"正式应用须单独同意发送本句，可能计费。人像不外发。实际可用性以本机配置为准。":"本地处理，明确的画法和修订不调用外部模型。")
+}
+$("adviser").onchange=$("decision").onchange=notice;
+$("settings").onclick=()=>{notice();$("dialog").showModal()};$("close").onclick=()=>$("dialog").close();
+$("cut").oninput=cut;$("person").onchange=reset;$("eyes").onclick=()=>change(false);$("paper").onclick=()=>change(true);change(false)
+</script>
+</html>

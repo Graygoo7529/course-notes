@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = ["numpy>=2,<3", "pillow>=11,<13"]
 
 [project.optional-dependencies]
+api = ["fastapi>=0.115,<1", "pydantic>=2.10,<3", "uvicorn>=0.34,<1"]
 stroke = ["torch==2.10.0; sys_platform == 'win32' and platform_machine == 'AMD64'"]
 media = [
     "controllable-portrait-studio[stroke]",
@@ -41,5 +42,8 @@ module-name = "portrait_studio"
 include = ["src", "scripts", "probe.py", "tests"]
 
 [tool.ty.analysis]
-# 轻量安装不含训练依赖；装有 stroke 时仍解析并检查 Torch 类型。
-allowed-unresolved-imports = ["torch", "torch.nn", "cv2", "diffusers", "transformers"]
+# 轻量安装不含训练和 HTTP 依赖；装有可选包时仍解析并检查其类型。
+allowed-unresolved-imports = [
+    "torch", "torch.nn", "cv2", "diffusers", "transformers",
+    "fastapi", "fastapi.responses", "fastapi.exceptions", "fastapi.staticfiles", "fastapi.testclient", "uvicorn", "pydantic",
+]

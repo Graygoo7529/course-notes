@@ -87,16 +87,39 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _post(endpoint: str, payload: dict) -> tuple[dict, dict]:
-    key = os.getenv("OPENAI_API_KEY", "").strip()
+KEYS = {"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "deepseek": "DEEPSEEK_API_KEY", "jev": "JEV_API_KEY"}
+SERVICES = {
+    "openai": ("https://api.openai.com/v1/", ("responses", "decisions")),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/", ("interactions", "decisions")),
+    "deepseek": ("https://api.deepseek.com/", ("chat/completions",)),
+    "jev": ("https://jevmodel.org/v1/", ("systemone",)),
+}
+
+
+def configured(provider: str) -> bool:
+    key = os.getenv(KEYS[provider], "").strip()
+    return bool(key) and not key.startswith("[REDACTED")
+
+
+def post_text(provider: str, endpoint: str, payload: dict) -> tuple[dict, float]:
+    """固定端点，仅按所选厂商取当前进程的一个凭据。失败不回显正文、不重试。"""
+    base, endpoints = SERVICES[provider]
+    if endpoint not in endpoints:
+        raise ValueError("未登记的文字服务")
+    key = os.getenv(KEYS[provider], "").strip()
     if not key or key.startswith("[REDACTED"):
-        raise RuntimeError("请仅在运行环境设置 OPENAI_API_KEY")
-    request = HTTPRequest("https://api.openai.com/v1/" + endpoint,
-                          json.dumps(payload, ensure_ascii=False).encode(),
-                          {"Content-Type": "application/json", "Authorization": "Bearer " + key})
+        raise RuntimeError(f"请仅在运行环境设置 {KEYS[provider]}")
+    headers = {"Content-Type": "application/json"}
+    if provider == "gemini":
+        headers["x-goog-api-key"] = key
+        if endpoint == "interactions":
+            headers["Api-Revision"] = "2026-05-20"
+    else:
+        headers["Authorization"] = "Bearer " + key
+    request = HTTPRequest(base + endpoint, json.dumps(payload, ensure_ascii=False).encode(), headers)
     start = perf_counter()
     try:
-        with build_opener(_NoRedirect).open(request, timeout=40) as response:
+        with build_opener(_NoRedirect).open(request, timeout=90 if endpoint == "interactions" else 40) as response:
             body = json.load(response)
     except HTTPError as exc:
         raise RuntimeError(f"{endpoint} 请求失败：HTTP {exc.code}") from None
@@ -104,7 +127,12 @@ def _post(endpoint: str, payload: dict) -> tuple[dict, dict]:
         raise RuntimeError(f"{endpoint} 网络或响应异常；没有执行修改") from None
     if not isinstance(body, dict) or not isinstance(body.get("usage"), dict):
         raise RuntimeError("缺少模型用量信息")
-    return body, {"model": body["model"], "seconds": perf_counter()-start,
+    return body, perf_counter()-start
+
+
+def _post(endpoint: str, payload: dict) -> tuple[dict, dict]:
+    body, seconds = post_text("openai", endpoint, payload)
+    return body, {"model": body["model"], "seconds": seconds,
                   "input_tokens": body["usage"]["input_tokens"], "output_tokens": body["usage"]["output_tokens"]}
 
 

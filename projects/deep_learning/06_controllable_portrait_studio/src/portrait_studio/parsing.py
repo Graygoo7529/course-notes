@@ -108,6 +108,12 @@ def locate_layers(net: FaceParser, photo: Image.Image, draft: Image.Image, label
     """发区和背景分别取保守交集。混合图只用于定位，不混入作品。"""
     direct = parse(net, draft)
     mixed = parse(net, Image.blend(photo, draft, mix))
+    return layer_masks(draft, labels, direct, mixed)
+
+
+def layer_masks(draft: Image.Image, labels: np.ndarray, direct: np.ndarray,
+                mixed: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+    """复用成图和混合稿的解析结果；待核对区域不能改变三路共识。"""
     _, direct_lock, baseline = regions(labels, direct)
     hair, lock, record = regions(labels, mixed)
     lock = lock | direct_lock

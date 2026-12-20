@@ -34,7 +34,9 @@ def cases() -> list[dict]:
 
 
 def protocol() -> str:
-    return sha256(json.dumps([policy(), SCHEMA, cases(), MODELS], ensure_ascii=False).encode()).hexdigest()
+    # 第 25 章已存答卷的协议不随应用增加新顾问而变；新服务的记录另核对实际模型。
+    original = {k: MODELS[k] for k in ("openai", "gemini")}
+    return sha256(json.dumps([policy(), SCHEMA, cases(), original], ensure_ascii=False).encode()).hexdigest()
 
 
 def score(case: dict, answer: dict) -> dict:

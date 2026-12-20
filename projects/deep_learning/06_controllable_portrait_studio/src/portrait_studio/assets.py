@@ -17,6 +17,7 @@ class Canvas:
     lock: np.ndarray
     source: dict
     background: np.ndarray | None = None
+    paper_candidate: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         if self.base.dtype != np.uint8 or self.base.ndim != 3 or self.base.shape[2] != 3:
@@ -29,6 +30,11 @@ class Canvas:
                 raise ValueError("背景必须是同一画布上的布尔掩膜")
             if np.any(self.hair & self.background):
                 raise ValueError("背景与发区不得重叠")
+        if self.paper_candidate is not None:
+            extra = self.paper_candidate
+            if (self.background is None or extra.shape != self.hair.shape or extra.dtype != np.bool_
+                    or not extra.any() or (extra & (self.background | self.hair | self.lock)).any()):
+                raise ValueError("待核对背景必须是独立选区，不得覆盖发区、保护区或已授权背景")
         if not (self.hair & ~self.lock).any() and (
                 self.background is None or not (self.background & ~self.lock).any()):
             raise ValueError("没有可写发区，请重新确认选区与保护区")

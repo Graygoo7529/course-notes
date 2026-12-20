@@ -61,6 +61,8 @@ def apply(plan: Plan, layer: Layer, capacity: int) -> Layer:
     if plan.target == "background":
         if plan.action not in BACKGROUND_EFFECTS or type(plan.value) is not int or plan.value != 1:
             raise ValueError("不支持的背景画法")
+        if layer.background == "quiet_reviewed" and plan.action != "reset":
+            raise Refusal("existing_background", "请先恢复原背景，补充选区不能沿用到其他操作")
         if plan.action == "quiet" and layer.background != "reset":
             raise Refusal("existing_background", "请先恢复底稿背景，再柔化纹理；不会擅自替换已确认的背景效果")
         return replace(layer, background=plan.action)

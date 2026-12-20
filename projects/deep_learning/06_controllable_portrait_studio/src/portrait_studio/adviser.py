@@ -1,18 +1,14 @@
 """显式选择的商用文字顾问。只收发文本；提案不持有绘画、文件或版本权限。"""
 
 import json
-import os
-from time import perf_counter
-from urllib.error import HTTPError
-from urllib.request import Request, build_opener
 
 from .art import OPTIONS, PIGMENTS, TEXTURES, catalog, label
 from .commands import compile_request, normalize_numbers
 from .intent import AXES, FAMILY_MEMBERS, command, fields, propose, read_intent
-from .language import _NoRedirect, _post
+from .language import _post, post_text
 
 
-MODELS = {"openai": "gpt-6.3-astra", "gemini": "gemini-4-carbon"}
+MODELS = {"openai": "gpt-6.3-astra", "gemini": "gemini-4-carbon", "deepseek": "deepseek-v4-pro"}
 LIMIT = 4096
 ITEM: dict = {"type": "object", "additionalProperties": False,
               "properties": {"id": {"type": "integer"}, "command": {"type": "string"},
@@ -44,23 +40,10 @@ reason 用不超过45个汉字说明设计依据或要追问什么。不要声�
 
 
 def _gemini(instructions: str, data: str) -> tuple[str, dict]:
-    key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not key or key.startswith("[REDACTED"):
-        raise RuntimeError("请仅在运行环境设置 GEMINI_API_KEY")
     payload = {"model": MODELS["gemini"], "store": False, "system_instruction": instructions, "input": data,
                "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
                "generation_config": {"thinking_level": "low", "max_output_tokens": LIMIT}}
-    req = Request("https://generativelanguage.googleapis.com/v1beta/interactions",
-                  json.dumps(payload, ensure_ascii=False).encode(),
-                  {"Content-Type": "application/json", "x-goog-api-key": key, "Api-Revision": "2026-05-20"})
-    start = perf_counter()
-    try:
-        with build_opener(_NoRedirect).open(req, timeout=90) as response:
-            body = json.load(response)
-    except HTTPError as exc:
-        raise RuntimeError(f"Gemini HTTP {exc.code}，不重试") from None
-    except (OSError, ValueError):
-        raise RuntimeError("Gemini 网络或响应异常，不重试") from None
+    body, seconds = post_text("gemini", "interactions", payload)
     if not isinstance(body, dict) or body.get("status") != "completed":
         raise ValueError("Gemini 未完整回应")
     parts = [c["text"] for s in body["steps"] if s["type"] == "model_output"
@@ -68,7 +51,7 @@ def _gemini(instructions: str, data: str) -> tuple[str, dict]:
     if len(parts) != 1 or not isinstance(parts[0], str):
         raise ValueError("Gemini 没有返回唯一设计结果")
     u = body["usage"]
-    return parts[0], {"model": body["model"], "seconds": perf_counter()-start,
+    return parts[0], {"model": body["model"], "seconds": seconds,
                       "input_tokens": u["total_input_tokens"], "output_tokens": u["total_output_tokens"],
                       "total_tokens": u["total_tokens"]}
 
@@ -111,6 +94,19 @@ def ask(provider: str, requests: list[dict], *, benchmark: bool = False) -> tupl
             raise ValueError("OpenAI 拒答或结果不完整")
         raw = parts[0]["text"]
         usage["total_tokens"] = body["usage"]["total_tokens"]
+    elif provider == "deepseek":
+        body, seconds = post_text(provider, "chat/completions", {
+            "model": model, "max_tokens": LIMIT, "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": instructions + "\n按此 JSON Schema 回答：" +
+                          json.dumps(SCHEMA, ensure_ascii=False)}, {"role": "user", "content": data}],
+        })
+        choices = body["choices"]
+        if len(choices) != 1 or choices[0]["finish_reason"] != "stop":
+            raise ValueError("DeepSeek 未完整回应")
+        raw = choices[0]["message"]["content"]
+        tokens = body["usage"]
+        usage = {"model": body["model"], "seconds": seconds, "input_tokens": tokens["prompt_tokens"],
+                 "output_tokens": tokens["completion_tokens"], "total_tokens": tokens["total_tokens"]}
     else:
         raw, usage = _gemini(instructions, data)
     validate_usage(provider, usage)

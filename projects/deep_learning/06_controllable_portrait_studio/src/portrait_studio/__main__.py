@@ -57,8 +57,10 @@ def main() -> None:
     design.add_argument("--previous", help="上次已核对的规范设计指令；只覆盖本次明确指定的参数")
     provider = design.add_mutually_exclusive_group()
     provider.add_argument("--models", type=Path, help="需要理解氛围时，显式指定本地 Qwen 与 BGE 目录")
-    provider.add_argument("--cloud", choices=("openai", "gemini"),
+    provider.add_argument("--cloud", choices=("openai", "gemini", "deepseek"),
                           help="同意将本句氛围要求与画法目录交给指定付费文字服务；请勿输入私人信息")
+    design.add_argument("--decision", choices=("openai", "gemini", "jev"),
+                        help="另行同意将氛围原句交给所选决策服务做独立核对，可能计费")
     design.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
     design.add_argument("text")
     assess = commands.add_parser("feedback", help="测量已确认画面的背景颜色，并只读试画局部建议")
@@ -70,6 +72,8 @@ def main() -> None:
         source.add_argument("--photo", type=Path, help="本地单人 JPG、PNG 或 WebP，需要已校验的 YuNet")
         paint.add_argument("--baseline", type=Path, required=True)
         paint.add_argument("--parser", type=Path, required=True)
+        if name == "paint":
+            paint.add_argument("--protect-structure", action="store_true", help="无眼镜素描的双强度眼周融合，需两次精修")
         paint.add_argument("text", help="例如：暮色水彩，靛蓝配杏黄，颜色淡一点，突出人物")
     for name in ("init", "demo"):
         create = commands.add_parser(name, help="新建作品" if name == "init" else "新建并自动执行三步示例")
@@ -110,7 +114,7 @@ def main() -> None:
         elif args.command == "design":
             try:
                 result = Workshop.propose(args.text, previous=args.previous, models=args.models, device=args.device,
-                                          cloud=args.cloud)
+                                          cloud=args.cloud, decision=args.decision)
             except ModuleNotFoundError as exc:
                 if exc.name not in ("torch", "transformers"):
                     raise
@@ -129,7 +133,7 @@ def main() -> None:
                     draft.save(args.project/"initial.png")
                     result["image"] = "initial.png"
                 else:
-                    result = app.create(args.project.name, frame, args.text)
+                    result = app.create(args.project.name, frame, args.text, protect_structure=args.protect_structure)
             except ModuleNotFoundError as exc:
                 if exc.name not in ("torch", "cv2", "diffusers"):
                     raise

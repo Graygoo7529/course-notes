@@ -72,6 +72,9 @@ def capabilities(studio: Studio) -> dict:
     source = studio.canvas.source
     return {"current": base, "frame": status["frame"], "style": source.get("style"),
             "direction": source.get("direction"), "eyes_protected": ctx.eyes_protected,
+            "can_review_paper": (studio.canvas.paper_candidate is not None and ctx.eyes_protected
+                                 and not ctx.background_changed),
+            "protect_structure": "eye_strength" in source, "can_undo": status["versions"][base]["parent"] is not None,
             "background": ctx.has_background, "hair": hair, "strokes": ctx.count, "remaining": remaining,
             "pending_id": status["pending"]["id"] if status["pending"] else None,
             "suggestions": _tested(studio, base, choices)}
@@ -132,14 +135,14 @@ def review(request: Request) -> list[str]:
     return questions
 
 
-def preview(studio: Studio, base: int, text: str) -> dict:
+def preview(studio: Studio, base: int, text: str, *, review_id: str | None = None) -> dict:
     """区分语义拒绝和可见性拒绝。保留旧候选，绝不自动替用户执行其他方案。"""
     try:
         request = compile_request(text, base)
     except ValueError as exc:
         return {"status": "clarify", "message": str(exc), "suggestions": []}
     try:
-        candidate = studio.preview_request(request)
+        candidate = studio.preview_request(request, review_id=review_id)
     except Refusal as exc:
         choices = []
         if (exc.reason == "tonal_range" and len(request.operations) == 1
@@ -151,7 +154,8 @@ def preview(studio: Studio, base: int, text: str) -> dict:
             choices = _tested(studio, base, [name+suffix for name in choices])
         return {"status": "refused", "reason": exc.reason, "message": str(exc),
                 "design": explain(request), "suggestions": choices}
-    return {"status": "preview", "design": explain(request), "candidate": candidate,
+    design = ["仅本次减弱绿色和已核对橙色范围里的纹理，不授权其他修改。"] if review_id else explain(request)
+    return {"status": "preview", "design": design, "candidate": candidate,
             "message": f"选区内变化 {candidate['checks']['inside']} 像素，锁区与区外未变。等待确认。"}
 
 
@@ -162,8 +166,12 @@ class Workshop:
 
     @staticmethod
     def propose(text: str, *, previous: str | None = None, models: Path | None = None,
-                device: str = "cuda", cloud: str | None = None) -> dict:
+                device: str = "cuda", cloud: str | None = None, decision: str | None = None) -> dict:
         """只读设计；未确认的说法不直接传给画笔、扩散模型或文件系统。"""
+        if decision is not None:
+            from .decisions import MODELS
+            if decision not in MODELS:
+                raise ValueError("请核对决策模型选项")
         if cloud is not None:
             from .adviser import consult
             if models is not None:
@@ -174,6 +182,9 @@ class Workshop:
         if proposal["status"] == "proposal":
             request = compile_request(proposal["command"], 0)
             proposal.update(design=explain(request), review=review(request))
+            if decision is not None and previous is None and proposal["source"] != "rules":
+                from .decisions import audit
+                proposal["audit"] = audit(text, decision, proposal["command"])
         return proposal
 
     def __init__(self, root: Path, *, baseline: Path | None = None, parser: Path | None = None):
@@ -191,7 +202,7 @@ class Workshop:
             raise ValueError("作品不能是链接")
         return path
 
-    def prepare(self, *, photo: Path | None = None, subject: str | None = None) -> str:
+    def prepare(self, *, photo: Path | bytes | None = None, subject: str | None = None) -> str:
         from .capture import capture
         from .paint import Painter
         from .validation import validation_pairs
@@ -216,6 +227,10 @@ class Workshop:
         with self._lock:
             self._frame = None
 
+    def frame_image(self, frame: str) -> Image.Image:
+        with self._lock:
+            return self._current(frame).photo.copy()
+
     def _current(self, frame: str) -> "Prepared":
         if not self._frame or self._frame.source["frame_id"] != frame:
             raise Refusal("stale_frame", "画面已更换，请重新定格")
@@ -228,12 +243,12 @@ class Workshop:
             return {"frame": frame, "plan": asdict(request), "design": explain(request),
                     "review": review(request)}, image.copy()
 
-    def create(self, name: str, frame: str, text: str) -> dict:
+    def create(self, name: str, frame: str, text: str, *, protect_structure: bool = False) -> dict:
         with self._lock:
             prepared = self._current(frame)
             assert self._painter is not None
             request = compile_request(text, 0)
-            result = self._painter.paint(prepared, request, self._path(name))
+            result = self._painter.paint(prepared, request, self._path(name), protect_structure=protect_structure)
             return {**result, "design": explain(request), "review": [] if result["filtered"] else review(request),
                     "artwork": None if result["filtered"] else name}
 
@@ -256,9 +271,13 @@ class Workshop:
             with Image.open(studio.root/("diff.png" if diff else "preview.png")) as image:
                 return image.copy()
 
-    def preview(self, name: str, base: int, text: str) -> dict:
+    def paper_review(self, name: str, base: int) -> tuple[str, Image.Image]:
         with self._lock:
-            return preview(Studio(self._path(name)), base, text)
+            return Studio(self._path(name)).paper_review(base)
+
+    def preview(self, name: str, base: int, text: str, *, review_id: str | None = None) -> dict:
+        with self._lock:
+            return preview(Studio(self._path(name)), base, text, review_id=review_id)
 
     def confirm(self, name: str, token: str) -> dict:
         with self._lock:

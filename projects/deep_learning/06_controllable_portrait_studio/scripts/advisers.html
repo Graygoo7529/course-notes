@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同一个画师，三位设计顾问</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--delta-bg,#f7f5ef);color:var(--delta-fg,#1e3533);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;--line:var(--delta-border,#dcded6);--card:var(--delta-surface,#fff);--quiet:var(--delta-muted,#5f6a63);--mark:#196354}
+html[data-delta-theme=dark] body{--mark:#88d8c4}
+main{max-width:1040px;margin:auto;padding:clamp(13px,3vw,34px)}
+h1,h2,p,figure{margin:0}h1{font:700 clamp(24px,4vw,34px)/1.55 Georgia,serif;letter-spacing:.03em;margin:5px 0}h2{font-size:16px}
+small,footer,figcaption{font-size:12px;color:var(--quiet)}b{color:var(--mark)}
+.bar,.row,nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bar{justify-content:space-between}
+.kicker{font:600 11px monospace;letter-spacing:.14em;color:var(--mark)}
+button,select{font:inherit;max-width:100%;padding:6px 11px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;color:inherit}
+button:hover,select:hover{border-color:var(--mark)}button[aria-pressed=true]{background:#185849;color:white;border-color:#185849}
+nav{gap:20px;border-bottom:1px solid var(--line);margin:15px 0}nav button,nav button[aria-pressed=true]{font-weight:600;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:6px 0 10px}
+nav button[aria-pressed=true]{color:var(--mark);border-color:var(--mark)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.slot{position:relative;aspect-ratio:4/5;border-radius:10px;background:var(--card);overflow:hidden;text-align:center;color:var(--quiet);display:grid;place-items:center;font-size:12px}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+figure b{display:block;font-size:14px;margin-bottom:5px}figcaption{padding:6px 0;overflow-wrap:anywhere}
+#sentence{border-left:3px solid var(--mark);padding:4px 12px;margin-top:14px}
+.note{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;margin:12px 0}
+footer{border-top:1px solid var(--line);margin-top:18px;padding:10px 0}
+[hidden]{display:none!important}
+@media(max-width:580px){
+  button,select{font-size:13px;padding:6px 9px}.cards{gap:7px}figure b{font-size:12px}figcaption{font-size:11px}
+  .slot{border-radius:5px}nav{gap:13px}#sentence{font-size:14px}
+}
+</style>
+<main>
+  <div class="bar"><span class="kicker">纸上 / PORTRAIT STUDIES　25</span><small>本地绘画 · 验证集回放</small></div>
+  <h1>同一个画师，三位设计顾问</h1>
+  <p>三条路线只提供文字设计。所有画稿都由本机的 cGAN、语义解析、媒介起稿和 SD-LoRA 完成。</p>
+  <nav><button id="advisers" aria-pressed="true">01　先看图，再揭晓</button><button id="drawing" aria-pressed="false">02　让背景安静下来</button></nav>
+  <section id="plans">
+    <div class="bar">
+      <select id="person" aria-label="验证人物"></select>
+      <div class="row"><button id="prev" aria-label="上一句">←</button><select id="phrase" aria-label="创作意境"></select><button id="next" aria-label="下一句">→</button></div>
+    </div>
+    <div class="bar"><h2 id="sentence"></h2>
+      <div class="row" aria-label="绘画阶段"><button id="initial" aria-pressed="false">结构起稿</button><button id="final" aria-pressed="true">扩散成图</button></div>
+    </div>
+    <div class="cards" id="samples"></div>
+    <div class="bar"><button id="reveal" aria-pressed="false">揭晓设计与画法</button><small>每次切换短句会重新排列。可以没有偏好。</small></div>
+    <div class="note" id="reason"></div>
+    <small>2 人 × 6 句 × 3 条设计路线。相同输入与完整计划共用结果，30 次实际调用，7 次过滤。部分不同的指令也会得到相同的成图。</small>
+  </section>
+  <section id="focus" hidden>
+    <div class="bar"><select id="face" aria-label="对照人物"></select><button id="mask" aria-pressed="false">看可写范围</button></div>
+    <div class="cards" id="compare"></div>
+    <div class="note" id="facts"></div>
+    <p>第一张是原稿。第二张在起稿时淡化背景并重新扩散；第三张只在已授权的背景内减弱纹理，不重画脸。注意顶部网点和耳边的残留。</p>
+    <p><small>局部差值 = 两张稿共同五官保护区的明暗响应 − 共同可写背景的响应。宽范围改用原照预测面部与背景。响应来自三个尺度的模糊差，非人眼注视或审美评分。过滤项不纳入配对。</small></p>
+  </section>
+  <footer>仅供课程研究 · 缩略图压缩展示，不含源照片。此页不联网、不保存选择，不代表已完成人类盲评。</footer>
+</main>
+<script>
+const {images,drafts,ideas,edits}=__DATA__;
+const $=id=>document.getElementById(id),names=Object.keys(ideas),phrases=Object.keys(ideas[names[0]]);
+const labels={local:"本地 Qwen + BGE",openai:"GPT-6.3 Astra",gemini:"Gemini 4 Carbon"};
+let reveal=false,mask=false,initial=false,order=[];
+function card(title,source,caption){
+  const f=document.createElement("figure"),h=document.createElement("b"),box=document.createElement("div"),note=document.createElement("figcaption");
+  h.textContent=title;box.className="slot";note.textContent=caption;
+  if(source){const im=new Image();im.alt=title;im.src=source;box.append(im)}
+  else box.textContent="已过滤，未补抽";
+  f.append(h,box,note);return f
+}
+function draw(){
+  const text=$("phrase").value,group=ideas[$("person").value][text];
+  $("sentence").textContent="「"+text+"」";
+  $("samples").replaceChildren(...order.map((key,i)=>{
+    const r=group[key];
+    return card(reveal?labels[key]:"方案 "+"ABC"[i],(initial?drafts:images)[r.image],reveal?r.command:"")
+  }));
+  $("initial").setAttribute("aria-pressed",String(initial));
+  $("final").setAttribute("aria-pressed",String(!initial));
+  $("reveal").setAttribute("aria-pressed",String(reveal));
+  $("reveal").textContent=reveal?"隐藏顾问名称":"揭晓设计与画法";
+  const equal=group.openai.command===group.gemini.command;
+  $("reason").textContent=initial?"这些是送入扩散前的结构起稿。切换到成图，看看哪些颜色、网点和明暗留下来了。":
+    !reveal?"哪一幅最符合这句话？先观察媒介、用色和人物，再展开设计。":
+    equal?"两位商用顾问给出的完整参数相同，复用同一次绘画。":
+    group.openai.image&&group.gemini.image&&group.openai.sha256===group.gemini.sha256?
+      "两份指令虽有差别，实际画面相同。漫画默认就是满底，显式指定满底不会多画一层。":
+      "本地与商用顾问使用同一绘画后端和种子 42；画种、起稿与纹理可能同时不同，不宜把差异归因于某一项。"
+}
+function reset(){
+  order=Object.keys(labels);for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  reveal=false;initial=false;draw()
+}
+function contrast(){
+  const entry=edits[$("face").value],s=entry.stats;
+  $("compare").replaceChildren(...["poster","focus","quiet"].map((k,i)=>{
+    const caption=`局部差值 ${s[k].gap.toFixed(2)}　/　宽范围 ${s.wide[k].gap.toFixed(2)}`;
+    return card([mask?"绿色为可写区":"原稿","整画重新生成","只减弱背景纹理"][i],entry.images[mask&&i===0?3:i],caption)
+  }));
+  $("mask").setAttribute("aria-pressed",String(mask));$("mask").textContent=mask?"看原稿":"看可写范围";
+  $("facts").textContent=`原稿可写区覆盖照片背景参照的 ${(100*s.coverage).toFixed(1)}%。局部修改改变 ${s.checks.inside.toLocaleString()} 像素，区外 ${s.checks.outside}、锁区 ${s.checks.protected}。整画重生成的原五官区平均 RGB 差为 ${s.focus.feature_mae.toFixed(2)}。`
+}
+function tab(second){
+  $("plans").hidden=second;$("focus").hidden=!second;
+  $("advisers").setAttribute("aria-pressed",String(!second));$("drawing").setAttribute("aria-pressed",String(second));
+  if(second)contrast()
+}
+for(const n of names)$("person").add(new Option(n,n));
+phrases.forEach((t,i)=>$("phrase").add(new Option(`${i+1} · ${i?t:"秋日傍晚"}`,t)));
+for(const n of Object.keys(edits))$("face").add(new Option(n,n));
+$("phrase").selectedIndex=1;if(edits["m-061-01"])$("face").value="m-061-01";
+$("initial").onclick=()=>{initial=true;draw()};$("final").onclick=()=>{initial=false;draw()};
+$("advisers").onclick=()=>tab(false);$("drawing").onclick=()=>tab(true);
+$("person").onchange=reset;$("phrase").onchange=reset;$("face").onchange=contrast;
+$("reveal").onclick=()=>{reveal=!reveal;draw()};$("mask").onclick=()=>{mask=!mask;contrast()};
+function step(d){const p=$("phrase");p.selectedIndex=(p.selectedIndex+d+p.length)%p.length;reset()}
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);reset()
+</script>
+</html>

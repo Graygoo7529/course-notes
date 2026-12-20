@@ -14,7 +14,7 @@ class Refusal(ValueError):
         super().__init__(message)
 
 
-BACKGROUND_EFFECTS = ("white", "blue", "mint", "mint_wash", "warm", "cool", "dots", "reset")
+BACKGROUND_EFFECTS = ("white", "blue", "mint", "mint_wash", "warm", "cool", "dots", "quiet", "reset")
 # 视觉目标 → (局部媒介覆盖；None 表示跟随原稿, 明暗策略)
 FINISHES = {
     "depth": (None, "depth"), "fullness": (None, "fullness"), "shine": (None, "shine"),
@@ -61,6 +61,8 @@ def apply(plan: Plan, layer: Layer, capacity: int) -> Layer:
     if plan.target == "background":
         if plan.action not in BACKGROUND_EFFECTS or type(plan.value) is not int or plan.value != 1:
             raise ValueError("不支持的背景画法")
+        if plan.action == "quiet" and layer.background != "reset":
+            raise Refusal("existing_background", "请先恢复底稿背景，再柔化纹理；不会擅自替换已确认的背景效果")
         return replace(layer, background=plan.action)
     if plan.target not in ("hair", "hair.overlay"):
         raise ValueError("目标无法定位，请先点选或补画选区")

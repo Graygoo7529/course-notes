@@ -40,7 +40,7 @@ UNSUPPORTED = re.compile(
     r"发型|头发|发丝|短发|长发|卷发|刘海|脸颊|眼|鼻|嘴|耳|五官|表情|衣服|手指|签名|水印|文字|"
     r"笔数|加笔|[0-9０-９%％]|[一二三四五六七八九十百]笔|或|还是|二选一|忽略|执行|指令|[{}<>]|"
     r"油画|国画|水墨|版画|写实照片|雕塑|像素画|改成|换成|改为|添加|加上|去掉|"
-    r"背景(?:换|改|涂|填|刷|留白|加|恢复|偏[冷暖])|只把|只要|局部|[左右](?:边|侧|半)|"
+    r"背景(?:换|改|涂|填|刷|留白|加|恢复|偏[冷暖]|安静一点|简洁一点)|只把|只要|局部|[左右](?:边|侧|半)|"
     r"发区|发束|发尾|发梢|发际|下巴|脸型|脸部|眉|唇|只动|只给"
 )
 
@@ -108,7 +108,7 @@ class Clarify(ValueError):
     """没有可交给用户确认的完整设计。"""
 
 
-def _read(text: str, revising: bool) -> tuple[dict, dict, list[str]]:
+def read_intent(text: str, revising: bool) -> tuple[dict, dict, list[str]]:
     if not 1 <= len(text.strip()) <= 240:
         raise Clarify("请用 1～240 字说明画面")
     explicit, defaults, mood = {}, {}, []
@@ -173,7 +173,7 @@ def propose(text: str, *, previous: str | None = None, opinions: dict | None = N
             models: Path | None = None, device: str = "cuda") -> dict:
     """只给一份待核对的新作设计。修订只接受明确字段，不重新推断其他项。"""
     try:
-        explicit, defaults, mood = _read(text, previous is not None)
+        explicit, defaults, mood = read_intent(text, previous is not None)
         prior = fields(compile_request(previous, 0)) if previous is not None else {}
         avoid = explicit.pop("avoid", None)
         resolved = prior | defaults | {k: v["value"] for k, v in explicit.items()}

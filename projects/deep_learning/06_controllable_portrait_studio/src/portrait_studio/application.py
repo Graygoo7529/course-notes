@@ -107,7 +107,8 @@ def explain(request: Request) -> list[str]:
             notes.append("头发材质："+goal+"。")
         elif plan.target == "background":
             action = {"white": "留白", "blue": "铺浅蓝色", "mint": "铺薄荷绿", "mint_wash": "轻染薄荷绿", "warm": "加暖色",
-                      "cool": "加冷色", "dots": "铺漫画网点", "reset": "恢复底稿"}[plan.action]
+                      "cool": "加冷色", "dots": "铺漫画网点", "quiet": "保留底色、减弱纹理",
+                      "reset": "恢复底稿"}[plan.action]
             notes.append(f"只在可写背景内{action}，不扩大选区。")
         else:
             notes.append("新增笔层："+{"build": f"建立 {plan.value} 笔", "add": f"追加 {plan.value} 笔",
@@ -160,9 +161,16 @@ class Workshop:
     styles = staticmethod(catalog)
 
     @staticmethod
-    def propose(text: str, *, previous: str | None = None, models: Path | None = None, device: str = "cuda") -> dict:
+    def propose(text: str, *, previous: str | None = None, models: Path | None = None,
+                device: str = "cuda", cloud: str | None = None) -> dict:
         """只读设计；未确认的说法不直接传给画笔、扩散模型或文件系统。"""
-        proposal = plan_intent(text, previous=previous, models=models, device=device)
+        if cloud is not None:
+            from .adviser import consult
+            if models is not None:
+                raise ValueError("一次只能选一种顾问，不自动切换到在线服务")
+            proposal = consult(text, cloud, previous)
+        else:
+            proposal = plan_intent(text, previous=previous, models=models, device=device)
         if proposal["status"] == "proposal":
             request = compile_request(proposal["command"], 0)
             proposal.update(design=explain(request), review=review(request))

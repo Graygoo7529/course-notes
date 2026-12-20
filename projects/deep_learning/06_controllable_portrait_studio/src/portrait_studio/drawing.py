@@ -62,6 +62,16 @@ def render(base: np.ndarray, strokes: tuple[Stroke, ...], *, writable: np.ndarra
     return np.rint(image).astype(np.uint8)
 
 
+def _paper_mean(base: np.ndarray, mask: np.ndarray, radius: int = 7) -> np.ndarray:
+    """用同一个方窗求 RGB 总和和有效样本数，常色背景在不规则边缘也不变色。"""
+    values = np.dstack((base * mask[:, :, None], mask))
+    sums = np.pad(values, ((radius+1, radius), (radius+1, radius), (0, 0)))
+    sums = sums.cumsum(axis=0, dtype=np.int64).cumsum(axis=1)
+    side = 2*radius+1
+    region = sums[side:, side:]-sums[:-side, side:]-sums[side:, :-side]+sums[:-side, :-side]
+    return region[:, :, :3] / np.maximum(region[:, :, 3:], 1)
+
+
 def backdrop(base: np.ndarray, mask: np.ndarray, effect: str) -> np.ndarray:
     """只在背景内铺色，向内羽化。始终以原稿为底，切换效果不反复叠加。"""
     if effect == "reset":
@@ -79,6 +89,10 @@ def backdrop(base: np.ndarray, mask: np.ndarray, effect: str) -> np.ndarray:
     elif effect in ("mint", "mint_wash"):
         pigment = np.array([144, 229, 204])
         amount = 0.15 if effect == "mint_wash" else 0.85
+    elif effect == "quiet":
+        # 归一化卷积：只从可写背景采色，避免把邻近头发和皮肤晕进画纸。
+        pigment = _paper_mean(base, mask)
+        amount = 0.80
     else:
         pigment = np.array({"white": [255, 255, 255], "blue": [154, 211, 255]}[effect])
         amount = 1 if effect == "white" else 0.85

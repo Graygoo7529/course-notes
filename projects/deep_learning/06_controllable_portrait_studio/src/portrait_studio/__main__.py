@@ -55,7 +55,10 @@ def main() -> None:
     commands.add_parser("styles", help="列出画法、可覆盖的起稿选项与颜料，不打开作品")
     design = commands.add_parser("design", help="只提出一份整体设计，不创建或修改作品")
     design.add_argument("--previous", help="上次已核对的规范设计指令；只覆盖本次明确指定的参数")
-    design.add_argument("--models", type=Path, help="需要理解氛围时，显式指定本地 Qwen 与 BGE 目录")
+    provider = design.add_mutually_exclusive_group()
+    provider.add_argument("--models", type=Path, help="需要理解氛围时，显式指定本地 Qwen 与 BGE 目录")
+    provider.add_argument("--cloud", choices=("openai", "gemini"),
+                          help="同意将本句氛围要求与画法目录交给指定付费文字服务；请勿输入私人信息")
     design.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
     design.add_argument("text")
     assess = commands.add_parser("feedback", help="测量已确认画面的背景颜色，并只读试画局部建议")
@@ -106,7 +109,8 @@ def main() -> None:
             result = Workshop.styles()
         elif args.command == "design":
             try:
-                result = Workshop.propose(args.text, previous=args.previous, models=args.models, device=args.device)
+                result = Workshop.propose(args.text, previous=args.previous, models=args.models, device=args.device,
+                                          cloud=args.cloud)
             except ModuleNotFoundError as exc:
                 if exc.name not in ("torch", "transformers"):
                     raise

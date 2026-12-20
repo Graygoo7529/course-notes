@@ -111,6 +111,8 @@ def export(plans: Path, works: Path, course: Path, custom: Path, out: Path, font
                 entry["background"] = assessment["background"]
                 entry["options"] = []
                 for opt in assessment["suggestions"]:
+                    if "薄荷绿" not in opt["text"]:
+                        continue
                     trial, pixels = studio.trial(compile_request(opt["text"], 0))
                     if trial["checks"] != opt["checks"]:
                         raise ValueError("只读候选不一致")

@@ -61,6 +61,7 @@ function refresh() {
   $("compare").textContent = comparing ? "看画稿" : "对比原图";
   $("compare").setAttribute("aria-pressed", String(comparing));
   $("state").classList.toggle("live", !!stream);
+  $("handoff").hidden = !!stream || requesting || !lastStill?.label.startsWith("定格");
   $("state").textContent = requesting ? "等待授权" : stream ? "实时取景" : lastStill?.label || "准备中";
   $("look").textContent = comparing ? "原图" :
     `${styles[recipe.style].name}${recipe.dense ? " · 密排" : ""} · ${recipe.power}%`;
@@ -330,14 +331,19 @@ $("clear").onclick = () => {
   showPrints();
   refresh();
 };
-$("download").onclick = () => {
+function savePixels(pixels, name) {
   const link = document.createElement("a");
-  link.download = `portrait-${recipe.style}-${Date.now()}.png`;
-  // Always export the painting without the preview controls or raw comparison.
+  link.download = name;
   const sheet = canvas(W,H);
-  sheet.getContext("2d").putImageData(render(raw,recipe),0,0);
+  sheet.getContext("2d").putImageData(pixels,0,0);
   link.href = sheet.toDataURL("image/png");
   link.click();
+}
+$("download").onclick = () => savePixels(render(raw, recipe), `portrait-${recipe.style}-${Date.now()}.png`);
+$("frame").onclick = () => {
+  if (!$("handoff").hidden && lastStill && lastStill.pixels === raw) {
+    savePixels(raw, `frame-${Date.now()}.png`);
+  }
 };
 $("upload").onclick = () => $("file").click();
 $("file").onchange = async event => {

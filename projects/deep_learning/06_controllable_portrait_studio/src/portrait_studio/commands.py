@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import re
 import unicodedata
 
+from .art import Direction, LOOKS, PIGMENTS, STYLES, TERMS
 from .planning import Plan
 
 
@@ -17,11 +18,6 @@ KEEP = {
     "线宽不变": "width", "笔数不变": "count", "浓淡不变": "pressure", "别加粗": "no_thicker",
     "背景不变": "background", "只改头发": "background", "人物不动": "hair", "头发不动": "hair",
     "轮廓不变": "outline", "发型不变": "outline", "不要改发型": "outline",
-}
-STYLES = {
-    "素描": "pencil", "铅笔素描": "pencil", "柔和素描": "soft",
-    "水彩": "watercolor", "透明水彩": "watercolor", "层次水彩": "wash",
-    "漫画": "comic", "彩色漫画": "comic", "彩漫": "comic", "高对比漫画": "bold",
 }
 BACKGROUNDS = {
     "留白": "white", "白色": "white", "浅蓝色": "blue", "薄荷绿": "mint",
@@ -42,6 +38,18 @@ class Request:
     style: str | None
     operations: tuple[Plan, ...]
     protect_eyes: bool
+    direction: Direction | None = None
+
+    def __post_init__(self) -> None:
+        if self.direction:
+            if not self.style:
+                raise ConstraintError("整体设计需要先指定画种，不能直接套到旧作品")
+            try:
+                self.direction.validate(self.style)
+            except ValueError as exc:
+                raise ConstraintError(str(exc)) from exc
+            if any(p.target == "background" for p in self.operations):
+                raise ConstraintError("请先核对起稿设计，再单独修改背景")
 
 
 class ConstraintError(ValueError):
@@ -117,7 +125,7 @@ def _finish(clause: str, base: int) -> Plan | None:
 
 def compile_request(text: str, base: int) -> Request:
     sentence = normalize_numbers(text)
-    clauses = re.split(r"[,;。]", sentence)
+    clauses = re.split(r"[,;。、]", sentence)
     if any(s not in KEEP and re.search(r"卷发|发型|变卷|大卷|微卷|波浪|变长|留长|长发|短发|及肩|到下巴|到肩|蓬松", s)
            for s in clauses):
         raise ConstraintError("需要确认新轮廓、遮挡范围、局部重绘和重新建层，不能用发区材质替代")
@@ -126,15 +134,21 @@ def compile_request(text: str, base: int) -> Request:
     if any(word in sentence for word in ("原图", "原有", "原来", "原画", "底稿", "旧线")):
         raise ConstraintError("原发丝仍是位图，不以新增笔层代替")
     first = re.sub(r"^(?:请)?(?:帮我|给我)?(?:画成|换成|改成|来|画)?(?:一张|一幅)?", "", clauses[0])
-    style = STYLES.get(first)
+    style, defaults = LOOKS.get(first, (STYLES.get(first), None))
     if style:
         clauses.pop(0)
     operations: list[Plan] = []
     constraints: set[str] = set()
     eyes = False
+    overrides = {}
     for clause in clauses:
         clause = clause.removeprefix("现在")
-        if clause in EYE_LOCKS:
+        if clause in TERMS or ("配" in clause and any(color in clause for color in PIGMENTS)):
+            key, value = TERMS.get(clause, ("palette", clause))
+            if key in overrides:
+                raise ConstraintError("同一设计项只能明确指定一次，请核对配色、浓淡、明暗或纹理")
+            overrides[key] = value
+        elif clause in EYE_LOCKS:
             eyes = True
         elif clause in KEEP:
             constraints.add(KEEP[clause])
@@ -160,7 +174,7 @@ def compile_request(text: str, base: int) -> Request:
                             and re.search(r"头发|发区|发束|发丝", clause)):
                         raise ConstraintError("请明确发区层次、浓密或光泽，不能替换为加笔或改墨量") from None
                     raise
-    if not operations and not style:
+    if not operations and not style and not overrides:
         raise ValueError("缺少具体绘画操作")
     if "pressure" in constraints and any(p.target == "hair.finish" for p in operations):
         raise ConstraintError("材质会改变局部明暗；如果只想保持原笔层参数，请单独指定材质")
@@ -178,7 +192,12 @@ def compile_request(text: str, base: int) -> Request:
                 or (plan.action == "build" and constraints & {"width", "pressure", "path", "no_thicker"})):
             raise ConstraintError("同一参数重复修改或与保持条件冲突，请澄清")
         seen.add(field)
-    return Request(style, tuple(operations), eyes)
+    settings = (defaults.settings() if defaults else {}) | overrides
+    try:
+        direction = Direction(**settings) if settings else None
+    except ValueError as exc:
+        raise ConstraintError(str(exc)) from exc
+    return Request(style, tuple(operations), eyes, direction)
 
 
 def compile_edit(text: str, base: int, *, eyes_protected: bool) -> Plan:

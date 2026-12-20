@@ -38,10 +38,58 @@ SD / Inpainting 给出的是图像，不是一摞带编号的线。只有把某�
 | [18 · 设计、绘画与评审](docs/18-设计绘画与评审.md) | 三组等步数 GAN 对照、开放规划与检验题、离线候选排序、文本条件结构模型的训练方案 |
 | [19 · 一句不要大波浪](docs/19-一句不要大波浪.md) | 中文 FiLM 结构网络、条件 GAN、正向可微画笔、本地 Qwen 读出和否定句反例 |
 | [20 · 从一个设计到可撤销的一笔](docs/20-从一个设计到可撤销的一笔.md) | 真实画稿方向学习、48 句规划与独立核对、用量核算、105 次预测笔层的编辑验证 |
+| [21 · 画风与下一笔](docs/21-画风与下一笔.md) | 四种彩稿的可编辑性复核；本地后端设计草案，区分读懂要求、生成候选和确认写入 |
+| [22 · 从定格到下一句话](docs/22-从定格到下一句话.md) | S1/S3 实现：单人照片、语言控制起稿、可解释试画、跨媒介对照、失败与复现 |
+| [23 · 八种画法与单项控制](docs/23-八种画法与单项控制.md) | 选配方、自定双色和纹理、核对起稿与成图，区分能控制的整体效果和不稳定的细节 |
 
 ## 当前主线：从照片到可编辑画稿
 
-`06` 自己执行推理，不导入旧工程代码。验证入口只接受已登记的 CUHK 验证包和本机模型资产；不是任意生活照入口。Windows x64、Python 3.12。在本目录运行，输出须为新目录：
+`06` 自己执行推理，不导入旧工程代码。`--subject` 只接受已登记的 CUHK 验证人物；`--photo` 单独处理本地单人照片或定格原帧，不进入课程评测。Windows x64、Python 3.12。在本目录运行，起稿须用新目录。
+
+### 选择画法再调一项
+
+用 `styles` 看本地目录，或从「晨雾素描、炭笔素描、花信水彩、雨林水彩、暮色水彩、复古彩漫、霓虹漫画、晴空漫画」中选一种。每种都是基础画法加默认参数，后续分句只覆盖明确指定的项。`styles` 与 `suggest --new` 不读取照片、不调用 GPU。
+
+```powershell
+uv run python -m portrait_studio . styles
+$text = "暮色水彩，靛蓝配杏黄，颜色淡一点，突出人物"
+uv run python -m portrait_studio outputs/my-look suggest --new $text
+```
+
+备好下节的本地模型后，可只看 `initial.png` 再决定是否生成。`sketch` 不加载 SD、不生成局部笔层或作品包。它与 `paint` 都从原帧开始，请使用两个不同的新目录。
+
+```powershell
+$src = @("--subject","f1-014-01","--baseline","../05_final_face_sketch_synthesis","--parser","../04_unet_face_cartoon/models/unet/model.pth")
+uv run --locked --extra media python -m portrait_studio outputs/my-draft sketch @src $text
+uv run --locked --extra media python -m portrait_studio outputs/my-look paint @src $text
+```
+
+已有作品要锁住人物时仍用 `guide` 局部改背景，不用新配方重生成。完整选项、过滤分母与[离线图册导出](docs/23-八种画法与单项控制.md#5-复现)见第 23 章。图册只回放已有实验，自定义组合请复制指令到本地运行。
+
+### 本地照片与中文设计
+
+先备好 [09 的生成及解析权重](docs/09-生成定位与编辑联验.md#4-复现与边界)。以下用 `04` 已下载的公开样例；也可替换为自己有权使用的单人正脸。先用 `suggest` 读计划，`paint` 才执行。模型不上传照片，不需要 API 密钥。
+
+```powershell
+uv sync --locked --extra media
+uv run --locked --extra media python scripts/prepare_detector.py
+$p = "outputs/my-autumn"
+$text = "层次水彩，秋日暖调，多留白"
+uv run python -m portrait_studio $p suggest --new $text
+uv run --locked --extra media python -m portrait_studio $p paint --photo ../04_unet_face_cartoon/data/public/eileen_collins.jpg --baseline ../05_final_face_sketch_synthesis --parser ../04_unet_face_cartoon/models/unet/model.pth $text
+```
+
+检查 `filtered`，被过滤不建作品，不自动重抽。成功后看 `base.png` 与 `regions.png`。以下命令只需核心依赖：
+
+```powershell
+uv run python -m portrait_studio $p capabilities
+$r = uv run python -m portrait_studio $p guide --base 0 "头发画80笔，眼睛不要动" | ConvertFrom-Json
+$r
+# 仅在 status 为 preview 且已看过 preview.png 和 diff.png、同意修改时执行：
+# uv run python -m portrait_studio $p confirm $r.candidate.id
+```
+
+`guide` 可能返回 `clarify`（补充要求）或 `refused`（无法执行）。气泡候选均从当前已确认版实际试画，不替你选择。`冷色调 / 暖色调` 和 `多留白 / 铺满底色` 只用于水彩、漫画新作；要保留旧画人物，请用 `背景偏冷一点，人物不动` 等局部指令。真实结果、过滤分母和 Python 接口见 [22](docs/22-从定格到下一句话.md)。
 
 ### 从一句中文开始
 
@@ -148,7 +196,7 @@ uv run --locked --extra stroke python scripts/evaluate_tone.py outputs/my-s1 out
 
 ## 先体验实时相机
 
-以下为独立原型。网页支持实时画面、有限中文短指令和定格快照；尚未接入 Python 的深度模型或工程包。Python 侧的 `say` 是严格匹配的离线基线，不是自由对话模型。
+以下为独立原型。网页支持实时画面、有限中文短指令和定格快照。定格后可点「保存定格原帧 PNG」，再将文件交给上面的 `paint --photo`；「保存 PNG」仍只输出风格化预览。网页不直接调用 Python。Python 侧的 `say` 是严格匹配的离线基线，不是自由对话模型。
 
 直接用浏览器打开 [web/index.html](web/index.html) 即可试示例或本地照片。推荐在本目录运行以下命令，然后访问 `http://127.0.0.1:8765/`，点「打开相机」并授权。只提供 `web/` 静态文件，按 `Ctrl+C` 停止服务。
 

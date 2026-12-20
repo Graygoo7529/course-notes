@@ -8,6 +8,7 @@ from time import perf_counter
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request as HTTPRequest, build_opener
 
+from .art import LOOKS, PIGMENTS, TERMS
 from .commands import HAIR_LOOKS, KEEP, ConstraintError, Request, compile_request, normalize_numbers
 from .planning import Layer, apply
 
@@ -205,8 +206,9 @@ def _check_layer(ctx: Context, request: Request, *, current_finish: str = "none"
 
 def signature(request: Request) -> tuple:
     """背景与笔层正交，操作可交换；同层操作须先通过依赖校验。"""
-    return (request.style, request.protect_eyes,
+    base = (request.style, request.protect_eyes,
             tuple(sorted((p.target, p.action, p.value) for p in request.operations)))
+    return (*base, tuple(request.direction.settings().items())) if request.direction else base
 
 
 def checked_proposal(query: Query, text: str) -> Request:
@@ -242,6 +244,9 @@ def local_first(query: Query, *, current_finish: str = "none") -> Request | None
     except ValueError:
         # 在线选择表尚无材质层，不能让服务在改写复合请求时偷偷省略它。
         original = normalize_numbers(query.text)
+        if (any(word in original for word in (*LOOKS, *TERMS))
+                or ("配" in original and any(word in original for word in PIGMENTS))):
+            raise ConstraintError("画法设计仅支持本地起稿，请核对画种和完整要求") from None
         if ("发束效果" in original or any(
                 re.search(r"头发|发区|发束", s) and any(look in s for look in HAIR_LOOKS)
                 for s in re.split(r"[,;。]", original))):

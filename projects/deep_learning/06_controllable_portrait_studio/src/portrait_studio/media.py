@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 import torch
 
+from .art import Direction, color_pair
 from .assets import ADAPTER_HASH
 from .validation import SIZE, checked, local
 
@@ -92,23 +93,90 @@ def load_pipeline(root: Path):
     return pipe.to("cuda")
 
 
-def color_initial(photo: Image.Image, draft: Image.Image, medium: str) -> Image.Image:
-    """保留 05 / media.studio_initial 的蓝底起稿，避免复现时同时替换前景算法。"""
+def _comic_paper(x: np.ndarray, y: np.ndarray, texture: str | None) -> np.ndarray:
+    """先设计背景图形，再铺两色；纹理固定在画布上。"""
+    if texture == "dots":
+        # 错行的网点从左上到右下逐渐放大，给扩散保留可辨识的中尺度节奏。
+        dx, dy = (x+10*(y//20 % 2)) % 20-10, y % 20-10
+        return dx*dx+dy*dy > (3+6*(x+y)/sum(SIZE))**2
+    if texture == "rays":
+        return np.cos(16*np.arctan2(y-0.48*SIZE[1], x-0.5*SIZE[0])) > -0.2
+    return (y + x*0.75) % 140 < 65
+
+
+def _sketch_texture(draft: Image.Image, texture: str) -> Image.Image:
+    """按原结构稿的明暗分配颗粒或交叉排线，纸白不加墨。"""
+    gray = np.asarray(draft.convert("L"), dtype=float)
+    shade = np.clip((245-gray)/150, 0, 1)
+    if texture == "hatch":
+        y, x = np.indices(gray.shape)
+        marks = 48*((x+0.7*y) % 7 < 2) + 38*((x-0.9*y) % 9 < 2)*(shade > 0.48)
+        gray -= marks*np.sqrt(shade)
+    else:
+        noise = np.random.default_rng(SEED).normal(0, 24, gray.shape)
+        gray += (noise-25)*shade
+    return Image.fromarray(gray.clip(0, 255).astype(np.uint8)).convert("RGB")
+
+
+def _adjust(image: Image.Image, labels: np.ndarray, direction: Direction) -> Image.Image:
+    """独立调整人物反差与细节、全画色彩和背景分量，不改动原照片或后续编辑掩膜。"""
+    if not (direction.chroma or direction.contrast or direction.detail or direction.focus == "portrait"):
+        return image
+    mask = Image.fromarray((labels != 0).astype(np.uint8)*255).filter(ImageFilter.GaussianBlur(2))
+    fg = np.asarray(mask, dtype=np.float32)[:, :, None]/255
+    rgb = np.asarray(image, dtype=np.float32)
+    if direction.detail:
+        blur = np.asarray(image.filter(ImageFilter.GaussianBlur(2)), dtype=np.float32)
+        rgb = rgb + fg*(rgb-blur)*(-0.9 if direction.detail == "soft" else 1.15)
+    if direction.contrast:
+        rgb = rgb + fg*(rgb-150)*(-0.27 if direction.contrast == "soft" else 0.30)
+    if direction.chroma:
+        gray = rgb @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+        rgb = rgb + (rgb-gray[:, :, None])*(-0.57 if direction.chroma == "muted" else 0.45)
+    if direction.focus == "portrait":
+        rgb = rgb + (1-fg)*0.60*(255-rgb)
+    return Image.fromarray(np.rint(rgb).clip(0, 255).astype(np.uint8))
+
+
+def color_initial(photo: Image.Image, draft: Image.Image, medium: str, *,
+                  background: np.ndarray | None = None, direction: Direction | None = None) -> Image.Image:
+    """改变扩散初值。仅无设计的历史验证配方沿用 05 蓝底规则。"""
     import cv2
 
     rgb = np.asarray(photo, dtype=np.float32)
     gray = np.asarray(draft.convert("L"), dtype=np.float32)[:, :, None] / 255
-    blue = np.clip((rgb[:, :, 2] - rgb[:, :, 0] - 13) / 44, 0, 1)[:, :, None]
+    if background is None:
+        if direction:
+            raise ValueError("配色设计需要语义背景")
+        bg = np.clip((rgb[:, :, 2] - rgb[:, :, 0] - 13) / 44, 0, 1)[:, :, None]
+    else:
+        mask = Image.fromarray(background.astype(np.uint8)*255).filter(ImageFilter.GaussianBlur(2))
+        bg = np.asarray(mask, dtype=np.float32)[:, :, None]/255
     smooth = cv2.bilateralFilter(rgb, 9, 32, 6)
     tone = (0.72*smooth + 0.28*255*gray - 132)*1.15 + 132
     tone *= np.clip(gray + 0.20, 0.7, 1)
     w, h = photo.size
     y, x = np.indices((h, w))
+    palette = direction.palette if direction else None
+    coverage = direction.paper if direction else None
+    texture = direction.texture if direction else None
+    # 留白时保留一处有色圆面，不用整体提亮代替减少落色范围。
+    radius = ((x/w-0.36)**2 + ((y/h-0.38)*h/w)**2)**0.5
     if medium == "comic":
-        stripes = ((y + x*0.75) % 140 < 65)[:, :, None]
-        paper = np.where(stripes, [255, 175, 23], [255, 193, 34])
+        pattern = _comic_paper(x, y, texture)[:, :, None]
+        colors = {
+            None: ([255, 175, 23], [255, 193, 34]),
+            "warm": ([224, 63, 32], [255, 153, 31]),
+            "cool": ([27, 85, 166], [25, 186, 194]),
+        }
+        pair = color_pair(palette) if palette and palette not in colors else colors[palette]
+        paper = np.where(pattern, *pair)
+        if coverage == "open":
+            paper = np.where((radius < 0.40)[:, :, None], paper, 255)
         edges = cv2.Canny(smooth.astype(np.uint8), 55, 100)
-        result = ((1 - blue)*tone + blue*paper)*(1 - edges[:, :, None]/400)
+        if background is not None:
+            edges = edges*(~background)
+        result = ((1 - bg)*tone + bg*paper)*(1 - edges[:, :, None]/400)
     elif medium == "watercolor":
         rng = np.random.default_rng(SEED)
         field = np.zeros((h, w), dtype=np.float32)
@@ -116,12 +184,31 @@ def color_initial(photo: Image.Image, draft: Image.Image, medium: str) -> Image.
             noise = rng.standard_normal((10*scale, 8*scale)).astype(np.float32)
             field += weight*cv2.resize(noise, (w, h), interpolation=cv2.INTER_CUBIC)
         warm = np.clip(x/w + field*0.32, 0, 1)[:, :, None]
-        pigment = (1 - warm)*[12, 145, 182] + warm*[245, 87, 60]
+        pigments = {
+            None: ([12, 145, 182], [245, 87, 60]),
+            "warm": ([249, 158, 26], [199, 45, 39]),
+            "cool": ([40, 74, 173], [12, 163, 156]),
+        }
+        left, right = color_pair(palette) if palette and palette not in pigments else pigments[palette]
+        pigment = (1 - warm)*left + warm*right
         wash = np.clip(0.24 + field*0.65, 0, 0.95)[:, :, None]
-        paper = 255 - wash*(255 - pigment)
+        amount = wash
+        if coverage == "open":
+            amount = wash*np.clip((0.54-radius)*7, 0, 1)[:, :, None]
+        elif coverage == "full":
+            amount = 0.46 + 0.54*wash
+        if texture == "wet":
+            # 低频水痕和积色边缘；保留原来的留白边界。
+            pooled = cv2.GaussianBlur(amount[:, :, 0], (0, 0), 7)[:, :, None]
+            amount = np.clip(pooled + 1.8*np.abs(amount-pooled), 0, 1)
+        elif texture == "dry":
+            fibers = rng.standard_normal((h//2, w//9)).astype(np.float32)
+            gaps = cv2.resize(fibers, (w, h), interpolation=cv2.INTER_CUBIC) > 0.64
+            amount = amount * (1 - 0.90*gaps[:, :, None])
+        paper = 255 - amount*(255 - pigment)
         surface = np.clip(tone*1.15 + 8, 0, 255)
         tint = np.clip(1 - gray, 0, 1)*(0.2 + wash*0.55)
-        result = blue*paper + (1 - blue)*((1 - tint)*surface + tint*pigment)
+        result = bg*paper + (1 - bg)*((1 - tint)*surface + tint*pigment)
     else:
         raise ValueError("未知彩色媒介")
     return Image.fromarray(result.clip(0, 255).astype(np.uint8))
@@ -135,24 +222,31 @@ class Recipe:
 
 
 def composition(style: str, photo: Image.Image, draft: Image.Image,
-                labels: np.ndarray) -> tuple[Recipe, Image.Image]:
-    """保留 09 的基准画种；变体每次只改一个因素，不对成图加滤镜。"""
+                labels: np.ndarray, *, semantic: bool = False,
+                direction: Direction | None = None) -> tuple[Recipe, Image.Image]:
+    """保留 09、22 的原有路径；所有新设计均作用于扩散前的画稿。"""
+    if direction:
+        direction.validate(style)
     name = {"pencil": "fs2k-1", "soft": "fs2k-2", "watercolor": "watercolor",
             "wash": "watercolor", "comic": "comic", "bold": "comic"}[style]
     recipe = recipes(False)[name]
     if recipe.initial == "gan":
-        return recipe, draft
-    initial = color_initial(photo, draft, recipe.initial)
+        if not direction:
+            return recipe, draft
+        initial = _sketch_texture(draft, direction.texture) if direction.texture else draft
+        return recipe, _adjust(initial, labels, direction)
+    background = labels == 0 if semantic or direction else None
+    initial = color_initial(photo, draft, recipe.initial, background=background, direction=direction)
     if style == "wash":
         # 保留纸面白色，只压低人物附近的起稿亮度，避免扩散后面部大片接近纸白。
         head = Image.fromarray(((labels > 0) & (labels <= 15)).astype(np.uint8)*255)
         w = np.asarray(head.filter(ImageFilter.GaussianBlur(12)), dtype=float)[:, :, None]/255
         pixels = np.asarray(initial, dtype=float)*(1 - 0.115*w) + [4, 0, -2]*w
+        initial = Image.fromarray(pixels.clip(0, 255).astype(np.uint8))
     elif style == "bold":
         pixels = (np.asarray(initial, dtype=float) - 128)*1.13 + 128
-    else:
-        return recipe, initial
-    return recipe, Image.fromarray(pixels.clip(0, 255).astype(np.uint8))
+        initial = Image.fromarray(pixels.clip(0, 255).astype(np.uint8))
+    return recipe, _adjust(initial, labels, direction) if direction else initial
 
 
 def recipes(factorial: bool) -> dict[str, Recipe]:
@@ -176,8 +270,17 @@ def recipes(factorial: bool) -> dict[str, Recipe]:
     return items
 
 
+def prompt_for(recipe: Recipe, direction: Direction | None) -> str:
+    # 去掉与新色板冲突的固定配色，四组对照共用同一句英文，不把用户原话交给扩散器。
+    prompt = PROMPTS[recipe.prompt]
+    if direction and direction.palette:
+        return prompt.replace("turquoise and coral paint", "pigments").replace(
+            "vibrant yellow and red background", "graphic background")
+    return prompt
+
+
 @torch.inference_mode()
-def generate(pipe, initial: Image.Image, recipe: Recipe) -> Image.Image | None:
+def generate(pipe, initial: Image.Image, recipe: Recipe, *, direction: Direction | None = None) -> Image.Image | None:
     """每次重置种子、显式选择适配器，失败或被过滤也不能泄漏上一次风格。"""
     if initial.mode != "RGB" or initial.size != SIZE:
         raise ValueError("起稿尺寸或颜色模式不符")
@@ -189,7 +292,7 @@ def generate(pipe, initial: Image.Image, recipe: Recipe) -> Image.Image | None:
         else:
             pipe.enable_lora()
             pipe.set_adapters([recipe.adapter], adapter_weights=[WEIGHT])
-        result = pipe(image=initial, prompt=PROMPTS[recipe.prompt], negative_prompt=NEGATIVE,
+        result = pipe(image=initial, prompt=prompt_for(recipe, direction), negative_prompt=NEGATIVE,
                       strength=STRENGTH, num_inference_steps=STEPS, guidance_scale=GUIDANCE,
                       generator=torch.Generator(device=pipe.device).manual_seed(SEED))
         if not result.nsfw_content_detected or len(result.nsfw_content_detected) != 1:

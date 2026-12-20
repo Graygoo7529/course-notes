@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from .application import Workshop, advise, capabilities, preview
 from .assets import Canvas, read_mask, synthetic, validation_frame
 from .commands import compile_request
 from .planning import Plan
@@ -50,11 +51,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m portrait_studio", description=__doc__)
     parser.add_argument("project", type=Path, help="作品目录")
     commands = parser.add_subparsers(dest="command", required=True)
-    paint = commands.add_parser("paint", help="按中文配方从验证照片独立起稿，需要 media 和 CUDA")
-    paint.add_argument("--subject", required=True)
-    paint.add_argument("--baseline", type=Path, required=True)
-    paint.add_argument("--parser", type=Path, required=True)
-    paint.add_argument("text", help="例如：画一张层次水彩，背景偏暖一点，头发画80笔")
+    commands.add_parser("styles", help="列出画法、可覆盖的起稿选项与颜料，不打开作品")
+    for name, help_text in (("paint", "按中文配方生成新作"), ("sketch", "只看媒介起稿，不加载扩散或创建作品")):
+        paint = commands.add_parser(name, help=help_text+"，需要 media 和 CUDA")
+        source = paint.add_mutually_exclusive_group(required=True)
+        source.add_argument("--subject")
+        source.add_argument("--photo", type=Path, help="本地单人 JPG、PNG 或 WebP，需要已校验的 YuNet")
+        paint.add_argument("--baseline", type=Path, required=True)
+        paint.add_argument("--parser", type=Path, required=True)
+        paint.add_argument("text", help="例如：暮色水彩，靛蓝配杏黄，颜色淡一点，突出人物")
     for name in ("init", "demo"):
         create = commands.add_parser(name, help="新建作品" if name == "init" else "新建并自动执行三步示例")
         create.add_argument("--baseline", type=Path, help="显式指定 05 根目录；默认独立合成样例")
@@ -71,6 +76,10 @@ def main() -> None:
     text = commands.add_parser("say", help="受限中文预览，确认前仅修改候选")
     text.add_argument("--base", type=int, required=True)
     text.add_argument("text", help="例如：头发再加20笔，别变粗")
+    guide = commands.add_parser("guide", help="试画并解释可见变化；拒绝时仅推荐实测可行的替代方案")
+    guide.add_argument("--base", type=int, required=True)
+    guide.add_argument("text")
+    commands.add_parser("capabilities", help="只读检查当前图层和可试的中文气泡")
     proposal = commands.add_parser("suggest", help="只读：建议规范说法，不修改工程或生成预览")
     mode = proposal.add_mutually_exclusive_group(required=True)
     mode.add_argument("--base", type=int, help="当前确认版本")
@@ -85,34 +94,30 @@ def main() -> None:
     commands.add_parser("status")
     args = parser.parse_args()
     try:
-        if args.command == "paint":
+        if args.command == "styles":
+            result = Workshop.styles()
+        elif args.command in ("paint", "sketch"):
+            if args.project.exists():
+                raise FileExistsError("请使用新的输出目录")
             try:
-                from .paint import paint_one
+                from .paint import validate_new
+                validate_new(compile_request(args.text, 0))
+                app = Workshop(args.project.parent, baseline=args.baseline, parser=args.parser)
+                frame = app.prepare(photo=args.photo, subject=args.subject)
+                if args.command == "sketch":
+                    result, draft = app.sketch(frame, args.text)
+                    args.project.mkdir(parents=True, exist_ok=False)
+                    draft.save(args.project/"initial.png")
+                    result["image"] = "initial.png"
+                else:
+                    result = app.create(args.project.name, frame, args.text)
             except ModuleNotFoundError as exc:
-                if exc.name != "torch":
+                if exc.name not in ("torch", "cv2", "diffusers"):
                     raise
-                parser.error("paint 需要 Windows x64、CUDA 及 uv run --extra media python ...")
-            result = paint_one(args.baseline, args.parser, args.subject, args.project, compile_request(args.text, 0))
+                parser.error("起稿需要 Windows x64、CUDA 及 uv run --extra media python ...")
         elif args.command == "suggest":
-            from .language import Context, Query, suggest
-            current_finish = "none"
-            if args.new:
-                query = Query(args.text, Context(True, 0, 480), 0)
-            else:
-                studio = Studio(args.project)
-                status = studio.status()
-                if status["current"] != args.base:
-                    raise ValueError("计划过时，请基于当前版本重新分析")
-                layer = status["versions"][args.base]
-                current_finish = layer.get("finish", "none")
-                bg = studio.canvas.background
-                context = Context(False, layer["count"], status["capacity"],
-                                  has_background=bg is not None and bool((bg & ~studio.canvas.lock).any()),
-                                  eyes_protected=studio.eyes_protected(),
-                                  background_changed=layer.get("background", "reset") != "reset",
-                                  width=layer["width_scale"], pressure=layer["pressure_scale"])
-                query = Query(args.text, context, args.base)
-            result = suggest(query, online=args.online, current_finish=current_finish)
+            result = advise(None if args.new else Studio(args.project), 0 if args.new else args.base,
+                            args.text, online=args.online)
         elif args.command in ("init", "demo"):
             c = validation_frame(args.baseline) if args.baseline else synthetic()
             hair = read_mask(args.hair) if args.hair else c.hair
@@ -135,8 +140,12 @@ def main() -> None:
                     result = studio.preview(Plan(args.base, args.action, args.value, args.target))
                 case "say":
                     result = studio.preview_text(args.text, args.base)
+                case "guide":
+                    result = preview(studio, args.base, args.text)
+                case "capabilities":
+                    result = capabilities(studio)
                 case "confirm":
-                    result = {"confirmed": studio.confirm(args.id)}
+                    result = {"confirmed": studio.confirm(args.id), "current": studio.status()["current"]}
                 case "cancel":
                     studio.cancel(args.id)
                     result = {"cancelled": args.id}

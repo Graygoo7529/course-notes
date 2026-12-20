@@ -14,7 +14,7 @@ from .commands import Request, compile_request
 from .drawing import Stroke, backdrop, hair_candidates, render, write_region
 from .finish import design, paint_finish
 from .hairstyle import Landmarks
-from .planning import Layer, Plan, apply
+from .planning import Layer, Plan, Refusal, apply
 
 
 def _save_json(path: Path, data: dict) -> None:
@@ -137,13 +137,26 @@ class Studio:
 
     def preview_request(self, request: Request) -> dict:
         """一个请求产生一个候选；逐项检查成功后才写入，防止混合明暗操作互相抵消。"""
+        state = self._state()
+        pending, after, change = self._evaluate(request, state)
+        pending["id"] = uuid4().hex
+        Image.fromarray(after).save(self.root / "preview.png")
+        Image.fromarray(change).save(self.root / "diff.png")
+        state["pending"] = pending
+        _save_json(self.index, state)
+        return pending
+
+    def inspect_request(self, request: Request) -> dict:
+        """完整试画但不分配候选 ID，不替换作品中待确认的预览。"""
+        return self._evaluate(request, self._state())[0]
+
+    def _evaluate(self, request: Request, state: dict) -> tuple[dict, np.ndarray, np.ndarray]:
         if request.style:
-            raise ValueError("整体画风需用 paint 从原照片另建作品，不覆盖当前版本")
+            raise Refusal("new_artwork", "整体画风需用 paint 从原照片另建作品，不覆盖当前版本")
         if not request.operations:
             raise ValueError("没有局部操作")
         if request.protect_eyes and not self.eyes_protected():
-            raise ValueError("没有可核对的眉眼保护区，请先确认选区")
-        state = self._state()
+            raise Refusal("missing_region", "没有可核对的眉眼保护区，请先确认选区")
         old = state["versions"][state["current"]]
         before = self._restore(old)
         after = before
@@ -152,17 +165,19 @@ class Studio:
         allowed = np.zeros_like(c.hair)
         for plan in request.operations:
             if type(plan.base_revision) is not int or plan.base_revision != state["current"]:
-                raise ValueError("计划过时，请基于当前版本重新预览")
+                raise Refusal("stale_revision", "计划过时，请基于当前版本重新预览")
             layer = apply(plan, layer, len(self.bank))
             background = plan.target == "background"
             region = c.background if background else c.hair
             if region is None or not (region & ~c.lock).any():
-                raise ValueError("当前作品缺少可靠的目标选区")
+                raise Refusal("missing_region", "当前作品缺少可靠的目标选区")
             allowed |= region
             candidate = self._render(layer, require_visible=True)
             step = write_region(after, candidate, region, c.lock)
-            if not np.array_equal(candidate, step) or np.array_equal(after, step):
-                raise ValueError("候选越界或没有可见改动，未写入作品")
+            if not np.array_equal(candidate, step):
+                raise Refusal("outside_region", "候选越界，未写入作品")
+            if np.array_equal(after, step):
+                raise Refusal("no_change", "候选没有可见改动，未写入作品")
             if plan.target == "hair.overlay":
                 darken = (plan.action in ("add", "build") or plan.value > 1) != (self.highlight is not None)
                 if np.any(step > after if darken else step < after):
@@ -177,7 +192,7 @@ class Studio:
             raise ValueError("候选越界或没有可见改动，未写入作品")
         plans = [asdict(p) for p in request.operations]
         pending = {
-            "id": uuid4().hex, "parent": state["current"], "operations": plans,
+            "parent": state["current"], "operations": plans,
             "protect_eyes": request.protect_eyes,
             "layer": asdict(layer), "checks": checks, "pixels": sha256(after.tobytes()).hexdigest(),
         }
@@ -185,17 +200,13 @@ class Studio:
             pending["plan"] = plans[0]  # 兼容原单指令接口
         if layer.finish != "none":
             pending["design"] = asdict(design(layer.finish, layer.strength, c.source.get("medium", "pencil")))
-        Image.fromarray(after).save(self.root / "preview.png")
-        Image.fromarray(change).save(self.root / "diff.png")
-        state["pending"] = pending
-        _save_json(self.index, state)
-        return pending
+        return pending, after, change
 
     @staticmethod
     def _pending(state: dict, token: str) -> dict:
         pending = state["pending"]
         if not pending or pending["id"] != token or pending["parent"] != state["current"]:
-            raise ValueError("候选已过时或取消，请重新预览")
+            raise Refusal("stale_candidate", "候选已过时或取消，请重新预览")
         return pending
 
     def _finish(self, state: dict, current: int) -> None:

@@ -6,6 +6,14 @@ import math
 from .drawing import Stroke, scale_width
 
 
+class Refusal(ValueError):
+    """可解释的操作拒绝。资产损坏、模型错误等仍由调用方处理。"""
+
+    def __init__(self, reason: str, message: str):
+        self.reason = reason
+        super().__init__(message)
+
+
 BACKGROUND_EFFECTS = ("white", "blue", "mint", "warm", "cool", "dots", "reset")
 # 视觉目标 → (局部媒介覆盖；None 表示跟随原稿, 明暗策略)
 FINISHES = {
@@ -45,7 +53,7 @@ def apply(plan: Plan, layer: Layer, capacity: int) -> Layer:
             raise ValueError("发束效果需要整数档位")
         if plan.action == "clear" and plan.value == 0:
             if layer.finish == "none":
-                raise ValueError("当前没有发束效果可移除")
+                raise Refusal("missing_layer", "当前没有发束效果可移除")
             return replace(layer, finish="none", strength=0)
         if plan.action not in FINISHES or plan.value not in (1, 2):
             raise ValueError("未知发束效果或强度")
@@ -65,21 +73,21 @@ def apply(plan: Plan, layer: Layer, capacity: int) -> Layer:
     if type(plan.value) not in (float, int) or not math.isfinite(plan.value) or plan.value <= 0:
         raise ValueError("数值必须为正且有限")
     if plan.action == "build" and layer.count:
-        raise ValueError("笔层已存在，不能重建覆盖；请改用 add")
+        raise Refusal("existing_layer", "笔层已存在，不能重建覆盖；请改用 add")
     if plan.action != "build" and not layer.count:
-        raise ValueError("没有可编辑的发丝层，请先确认 build 新增笔层")
+        raise Refusal("missing_layer", "没有可编辑的发丝层，请先确认 build 新增笔层")
     if plan.action in ("build", "add"):
         if not float(plan.value).is_integer():
             raise ValueError("笔画数量必须为整数")
         if plan.value > capacity - layer.count:
-            raise ValueError(f"候选不足，还可增加 {capacity - layer.count} 笔；未执行部分修改")
+            raise Refusal("capacity", f"候选不足，还可增加 {capacity - layer.count} 笔；未执行部分修改")
         return replace(layer, count=layer.count + int(plan.value))
     if plan.action == "width":
         width = layer.width_scale * plan.value
         if not 0.1 <= width <= 3:
-            raise ValueError("累计线宽倍率须在 [0.1, 3] 内")
+            raise Refusal("range", "累计线宽倍率须在 [0.1, 3] 内")
         return replace(layer, width_scale=width)
     pressure = layer.pressure_scale * plan.value
     if not 0.1 <= pressure <= 1.5:
-        raise ValueError("累计浓淡倍率须在 [0.1, 1.5] 内")
+        raise Refusal("range", "累计浓淡倍率须在 [0.1, 1.5] 内")
     return replace(layer, pressure_scale=pressure)

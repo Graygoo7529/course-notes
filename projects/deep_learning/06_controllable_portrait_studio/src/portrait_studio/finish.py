@@ -7,7 +7,7 @@ from PIL import Image, ImageFilter
 
 from .drawing import hair_direction
 from .hairstyle import Landmarks
-from .planning import FINISHES
+from .planning import FINISHES, Refusal
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,9 @@ def paint_finish(base: np.ndarray, mask: np.ndarray, recipe: Finish,
     target = 7 if recipe.strength == 1 else 17
     gain = min(0.38 if recipe.strength == 1 else 0.80, target/max(1, float(np.abs(delta).mean())))
     if float(np.abs(delta).mean())*gain < target/4:
-        raise ValueError("现有发区不足以表现该效果，请核对选区或改用发束层次；未自动换画法")
+        if recipe.goal == "fullness":
+            raise Refusal("tonal_range", "发区剩余的补暗空间不足以表现该效果，未自动换画法")
+        raise Refusal("tonal_range", "现有发区不足以表现该效果，请核对选区；未自动换画法")
     if sidehair is not None:
         # 侧发实验的中央保留带是人为边界而非发际线，局部颜料在半个眼距内逐渐淡出。
         blend = _ramp(sidehair.side_distance(mask.shape[1])/0.5)

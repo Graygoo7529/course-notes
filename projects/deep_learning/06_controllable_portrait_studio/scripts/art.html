@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸上 · 八种画法</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--delta-bg,#faf8f3);color:var(--delta-fg,#222c31);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;--line:var(--delta-border,#deddd6);--paper:var(--delta-surface,#fff);--quiet:var(--delta-muted,#606760);--mark:#a34023}
+html[data-delta-theme=dark] body{--mark:#ffad87}
+main{max-width:980px;margin:auto;padding:clamp(14px,3vw,32px)}
+h1,h2,p,figure{margin:0}
+h1{font:700 clamp(25px,4vw,34px)/1.5 Georgia,serif;letter-spacing:.04em;margin:4px 0}
+h2{font-size:17px}
+small,footer,.help{font-size:12px;color:var(--quiet)}
+.kicker{font:600 11px/1.5 monospace;letter-spacing:.15em;color:var(--mark)}
+.row,.bar,nav{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.bar{justify-content:space-between;gap:10px}
+nav{gap:20px;border-bottom:1px solid var(--line);margin:16px 0}
+button,select,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:9px;max-width:100%;padding:6px 11px}
+button,select,summary{cursor:pointer}
+button[aria-pressed=true],button:hover,summary{color:var(--mark);border-color:var(--mark)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+nav button{border:none;border-bottom:3px solid transparent;background:transparent;border-radius:0;padding:6px 0 9px;font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+[hidden]{display:none!important}
+.layout{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);gap:clamp(14px,3vw,30px);margin-top:20px}
+.frame{position:relative;aspect-ratio:4/5;background:var(--delta-surface,#eceae3);display:grid;place-items:center;text-align:center;color:var(--quiet);border-radius:7px;overflow:hidden}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#portrait{border-radius:14px}
+figcaption{padding:8px 0;font-size:13px}
+#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 7px;margin:12px 0 17px}
+#tiles button{padding:3px 3px 4px;min-width:0;font-size:12px}
+#tiles button[aria-pressed=true]{box-shadow:0 0 0 1px var(--mark);font-weight:700}
+#tiles .frame{margin-bottom:5px}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+summary{font-weight:600}
+.control{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.control label{min-width:45px;font-size:13px}
+.control button,.control select{padding:5px 10px;font-size:13px}
+.pigment{width:22px;height:22px;border:1px solid var(--line);border-radius:50%;display:inline-block}
+textarea{display:block;width:100%;resize:vertical;margin:9px 0;min-height:70px}
+#compare{margin-top:18px}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:720px;margin:14px auto 0}
+#pair p{font-size:13px}
+footer{margin-top:18px;padding:12px 0;border-top:1px solid var(--line)}
+@media(max-width:660px){
+  .layout{grid-template-columns:1fr;gap:10px;margin-top:12px}
+  .layout figure{width:min(100%,320px);margin:auto}
+  #portrait{max-width:255px;margin:auto}
+  #tiles{gap:8px 5px}
+  .bar{gap:7px}
+  button,select{font-size:13px;padding:5px 9px}
+  nav{margin:10px 0}
+}
+</style>
+<main>
+  <div class="bar"><span class="kicker">纸上 / PORTRAIT STUDIES　23</span><small>真实推理回放 · 无原照</small></div>
+  <h1>从一支铅笔到一张海报</h1>
+  <p>选画法，看起稿，再试着改一项。喜欢的组合可以带回本地画室。</p>
+  <nav>
+    <button id="browse" aria-pressed="true">01　八种画法</button>
+    <button id="study" aria-pressed="false">02　只改一项</button>
+  </nav>
+  <div class="bar">
+    <div class="row">
+      <button id="prev" aria-label="上一位">←</button><select id="person" aria-label="验证人物"></select>
+      <button id="next" aria-label="下一位">→</button>
+    </div>
+    <div class="row"><button id="initial">媒介起稿</button><button id="final">扩散成图</button></div>
+  </div>
+  <section class="layout" id="looks">
+    <figure><div class="frame" id="portrait"></div><figcaption id="caption" aria-live="polite"></figcaption></figure>
+    <div>
+      <div class="bar"><h2>选择起点</h2><small id="count"></small></div>
+      <div id="tiles"></div>
+      <h2 id="title"></h2>
+      <p id="recipe"></p>
+      <small id="rate"></small>
+      <details id="mix">
+        <summary>调配自己的版本</summary>
+        <p class="help">只生成新的中文指令，不在浏览器重绘。上方仍为所选原配方。</p>
+        <div id="controls"></div>
+        <textarea id="command" readonly aria-label="可复制的起稿指令"></textarea>
+        <div class="bar"><button id="reset">还原配方</button><button id="copy">复制指令</button></div>
+        <small id="feedback" role="status"></small>
+      </details>
+    </div>
+  </section>
+  <section id="compare" hidden>
+    <div class="row" id="axes"></div>
+    <div id="pair"></div>
+    <p class="help" id="hint"></p>
+  </section>
+  <footer>CUHK 验证集 · 仅限课程研究。图片经压缩，未显示项为该次过滤，不换人物或种子补图。每个方案独立生成，五官可能变化。可加笔指在该作品上通过了新增 20 笔的只读试画，不是审美或身份评价。</footer>
+</main>
+<script>
+const {images,menu,designs,options,counts}=__ART_DATA__;
+const $=id=>document.getElementById(id);
+const people=Object.keys(images),titles=Object.keys(menu.looks);
+const axes=[
+  ["人物明暗","ink","contrast","从明暗柔和改为明暗分明，看发区与皮肤之间的反差。"],
+  ["人物细节","ink","detail","从简化到强化，观察排线与皮肤的关系。边缘多不代表更自然。"],
+  ["色彩浓度","chroma","poster","色板和网点不变，只把淡彩换成浓彩。"],
+  ["人物突出","poster","focus","背景向纸白靠拢，人物不单独提亮。整幅扩散仍可能改动脸部。"],
+  ["素描纹理","ink","grain","交叉排线与炭粉颗粒。扩散后还看得出原来的几何吗？"],
+  ["漫画纹理","poster","rays","同一对颜色，从网点切换到放射纹。"],
+  ["水彩纹理","wet","dry","比较湿画晕染与水彩飞白，看看哪些纸白留到了成图。"]
+];
+let look=0,stage="final",axis=0,comparing=false;
+function active(el,state){el.setAttribute("aria-pressed",String(state))}
+function button(text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;return b}
+function frame(el,entry,alt){
+  el.replaceChildren();
+  if(!entry){el.textContent="已过滤";return}
+  const im=new Image();im.alt=alt;im.src=entry[stage];el.append(im)
+}
+function command(key){let d=designs[key];return [d.base,...Object.values(d.settings)].join("，")}
+function render(){
+  const rows=images[$("person").value];
+  active($("initial"),stage==="initial");active($("final"),stage==="final");
+  if(comparing){
+    const [,a,b,hint]=axes[axis];
+    Array.from($("axes").children).forEach((btn,i)=>active(btn,i===axis));
+    $("pair").replaceChildren();
+    for(const key of [a,b]){
+      const fig=document.createElement("figure"),box=document.createElement("div"),label=document.createElement("figcaption");
+      box.className="frame";label.textContent=command(key);frame(box,rows[key],label.textContent);
+      fig.append(box,label);$("pair").append(fig)
+    }
+    $("hint").textContent=hint+"　单项对照只取验证清单前六人。";return
+  }
+  let good=0;
+  $("tiles").replaceChildren();
+  titles.forEach((title,i)=>{
+    const entry=rows["look-"+i],b=button(title,()=>{look=i;controls();render()});
+    const box=document.createElement("div");box.className="frame";frame(box,entry,"");b.prepend(box);
+    active(b,i===look);$("tiles").append(b);if(entry)good++
+  });
+  const current=rows["look-"+look];
+  $("title").textContent=titles[look];$("recipe").textContent=menu.looks[titles[look]];
+  const stat=counts[titles[look]];
+  $("rate").textContent=`整组验证 ${stat.valid}/${stat.attempts} 出图，${stat.can_draw} 幅可加笔 · 本页收录前 ${people.length} 人`;
+  $("count").textContent=`当前人物 ${good} / 8 出图`;
+  frame($("portrait"),current,titles[look]);
+  $("caption").textContent=current?`${stage==="initial"?"扩散前的起稿":"模型成图"} · ${current.pen?"成图可加笔":"成图未通过加笔试画"}`:"本次没有发布作品。";
+}
+function controls(){
+  const d=designs["look-"+look],s={...d.settings};
+  const fields={paper:"铺色",chroma:"浓度",contrast:"明暗",detail:"细节",focus:"重心",texture:"纹理"};
+  function update(){
+    $("command").value=[d.base,...Object.values(s).filter(Boolean)].join("，");
+    $("feedback").textContent=$("command").value===command("look-"+look)?"当前为原配方。":"已改配方。请用本地 sketch 查看新起稿，paint 生成作品。"
+  }
+  function line(name){
+    const box=document.createElement("div"),label=document.createElement("label");
+    box.className="control";label.textContent=name;box.append(label);$("controls").append(box);return box
+  }
+  $("controls").replaceChildren();
+  if(s.palette){
+    const pair=s.palette.split("配"),box=line("配色"),pickers=[];
+    for(let i=0;i<2;i++){
+      const select=document.createElement("select"),chip=document.createElement("span");
+      chip.className="pigment";select.setAttribute("aria-label",i?"第二色":"第一色");
+      for(const color of Object.keys(menu.pigments))select.add(new Option(color,color));
+      select.value=pair[i];
+      select.onchange=()=>{pair[i]=select.value;sync();s.palette=pair.join("配");update()};
+      box.append(chip,select);pickers.push({select,chip})
+    }
+    function sync(){
+      pickers.forEach(({select,chip},i)=>{
+        chip.style.background=`rgb(${menu.pigments[pair[i]]})`;
+        Array.from(select.options).forEach(o=>o.disabled=o.value===pair[1-i])
+      })
+    }
+    box.append(button("交换",()=>{pair.reverse();pickers.forEach(({select},i)=>select.value=pair[i]);sync();s.palette=pair.join("配");update()}));
+    sync()
+  }
+  for(const [key,name] of Object.entries(fields)){
+    if(d.kind==="pencil"&&["paper","chroma","focus"].includes(key))continue;
+    const box=line(name),choices=key==="texture"?menu.textures[d.kind]:options[key];
+    for(const word of ["",...choices]){
+      const b=button(word||"默认",()=>{s[key]=word;for(const btn of box.querySelectorAll("button"))active(btn,b===btn);update()});
+      active(b,(s[key]||"")===word);box.append(b)
+    }
+  }
+  update()
+}
+function mode(study){
+  comparing=study;active($("browse"),!study);active($("study"),study);
+  $("looks").hidden=study;$("compare").hidden=!study;
+  const previous=$("person").value;
+  $("person").replaceChildren();
+  people.forEach((name,i)=>{if(!study||i<6)$("person").add(new Option(`${i+1} · ${name}`,name))});
+  if(Array.from($("person").options).some(o=>o.value===previous))$("person").value=previous;
+  render()
+}
+function step(delta){const p=$("person");p.selectedIndex=(p.selectedIndex+delta+p.length)%p.length;render()}
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);$("person").onchange=render;
+$("browse").onclick=()=>mode(false);$("study").onclick=()=>mode(true);
+$("initial").onclick=()=>{stage="initial";render()};$("final").onclick=()=>{stage="final";render()};
+$("reset").onclick=controls;
+$("copy").onclick=async()=>{
+  const t=$("command");t.select();
+  try{await navigator.clipboard.writeText(t.value);$("feedback").textContent="已复制，可用于本地 paint 或 suggest --new。"}
+  catch{$("feedback").textContent="指令已选中，请手动复制。"}
+};
+axes.forEach(([name],i)=>$("axes").append(button(name,()=>{axis=i;render()})));
+controls();mode(false)
+</script>
+</html>

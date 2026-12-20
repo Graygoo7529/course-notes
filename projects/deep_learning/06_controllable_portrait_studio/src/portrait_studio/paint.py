@@ -1,6 +1,6 @@
-"""从已配准的验证照片创建新作。全局生成只调用一次，本地指令只生成待确认候选。"""
+"""单帧解析和结构稿可复用。全局生成只调用一次，本地指令只生成待确认候选。"""
 
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -10,11 +10,12 @@ import torch
 
 from . import media
 from .assets import Canvas, SPLIT_HASH
+from .capture import Capture
 from .commands import Request
 from .parsing import PARSER_SHA, load_parser, locate_layers, parse
 from .planning import Layer, apply
 from .studio import Studio
-from .validation import WEIGHTS, Pair, load_generator, portrait, validation_pairs
+from .validation import WEIGHTS, Pair, load_generator, portrait
 
 
 def validate_new(request: Request) -> None:
@@ -29,39 +30,73 @@ def validate_new(request: Request) -> None:
         layer = apply(plan, layer, 480)
 
 
+@dataclass(frozen=True)
+class Prepared:
+    photo: Image.Image
+    draft: Image.Image
+    labels: np.ndarray
+    source: dict
+
+    def compose(self, request: Request) -> tuple[media.Recipe, Image.Image]:
+        validate_new(request)
+        assert request.style is not None
+        return media.composition(request.style, self.photo, self.draft, self.labels,
+                                 semantic=self.source["split"] == "capture", direction=request.direction)
+
+
 class Painter:
-    """在一组验证照片上复用已校验模型，按次建立相互独立的画稿。"""
+    """串行复用已校验模型，按次建立相互独立的画稿。"""
 
     def __init__(self, root: Path, parser: Path):
         self.generator = load_generator(root, "gan", "cuda")
         self.parser = load_parser(parser, "cuda")
-        self.pipe = media.load_pipeline(root)
+        self.root = root
+        self.pipe = None
 
     @torch.inference_mode()
-    def paint(self, pair: Pair, request: Request, out: Path) -> dict:
+    def prepare(self, frame: Pair | Capture) -> Prepared:
+        if isinstance(frame, Pair):
+            tensor = frame.photo
+            photo = portrait(tensor)
+            source = {"frame_id": frame.subject, "split": "val", "split_sha256": SPLIT_HASH,
+                      "photo_sha256": frame.photo_sha256}
+        else:
+            photo, source = frame.image, frame.source
+            tensor = frame.tensor()
+        labels = parse(self.parser, photo)
+        if isinstance(frame, Capture) and not all(np.any(labels == eye) for eye in (4, 5)):
+            raise ValueError("未能核对双眼，请调整遮挡或光线后重拍")
+        return Prepared(photo, portrait(self.generator(tensor.cuda())), labels, source)
+
+    @torch.inference_mode()
+    def paint(self, pair: Pair | Capture | Prepared, request: Request, out: Path) -> dict:
         validate_new(request)
-        assert request.style is not None
         if out.exists():
             raise FileExistsError("换画风请使用新目录，旧作不会被覆盖")
-        photo = portrait(pair.photo)
-        draft = portrait(self.generator(pair.photo.cuda()))
-        labels = parse(self.parser, photo)
-        recipe, initial = media.composition(request.style, photo, draft, labels)
-        image = media.generate(self.pipe, initial, recipe)
+        prepared = pair if isinstance(pair, Prepared) else self.prepare(pair)
+        photo, labels = prepared.photo, prepared.labels
+        frame_id = prepared.source["frame_id"]
+        recipe, initial = prepared.compose(request)
+        if self.pipe is None:
+            self.pipe = media.load_pipeline(self.root)
+        image = media.generate(self.pipe, initial, recipe, direction=request.direction)
         if image is None:
-            return {"filtered": True, "style": request.style, "frame": pair.subject}
+            return {"filtered": True, "style": request.style, "frame": frame_id}
         # 彩漫的黑色块会使混合稿漏掉较多头发。定位偏向照片，仍要求画稿暗部支持。
         mix = 0.30 if recipe.prompt == "comic" else 0.50
         hair, lock, background, info = locate_layers(self.parser, photo, image, labels, mix=mix)
         if not info["ready"]:
             hair = np.zeros_like(hair)
+        version, settings = (2 if prepared.source["split"] == "capture" else 1), None
+        if request.direction:
+            version, settings = request.direction.record()
         source = {
-            "frame_id": pair.subject, "split": "val", "split_sha256": SPLIT_HASH,
-            "photo_sha256": pair.photo_sha256, "generator_sha256": WEIGHTS["gan"][1],
+            **prepared.source, "generator_sha256": WEIGHTS["gan"][1],
             "parser_sha256": PARSER_SHA, "region_source": "photo-mix-background-v2", "mix": mix,
             "medium": recipe.prompt, "style": request.style, "recipe": asdict(recipe),
             "adapter_sha256": media.ADAPTERS[recipe.adapter] if recipe.adapter else None,
-            "composition_version": 1, "prompt": media.PROMPTS[recipe.prompt], "negative": media.NEGATIVE,
+            "composition_version": version, "direction": settings,
+            "prompt": media.prompt_for(recipe, request.direction), "negative": media.NEGATIVE,
             "revision": media.REVISION, "seed": media.SEED, "steps": media.STEPS,
             "guidance": media.GUIDANCE, "strength": media.STRENGTH, "weight": media.WEIGHT,
             "usage": "local course research",
@@ -76,17 +111,7 @@ class Painter:
             overlay[hair] = [43, 187, 155]
             overlay[lock] = [230, 55, 75]
             Image.fromarray(overlay).save(studio.root / "regions.png")
-            pending = studio.preview_request(replace(request, style=None)) if request.operations else None
+            pending = studio.preview_request(replace(request, style=None, direction=None)) if request.operations else None
             studio.root.rename(out)
-        return {"filtered": False, "frame": pair.subject, "style": request.style,
+        return {"filtered": False, "frame": frame_id, "style": request.style,
                 "regions": info, "capacity": len(studio.bank), "pending": pending}
-
-
-def paint_one(root: Path, parser: Path, subject: str, out: Path, request: Request) -> dict:
-    validate_new(request)
-    if out.exists():
-        raise FileExistsError("请使用新作品目录")
-    pair = next((p for p in validation_pairs(root) if p.subject == subject), None)
-    if pair is None:
-        raise ValueError("仅接受登记过的验证人物")
-    return Painter(root, parser).paint(pair, request, out)

@@ -5,6 +5,7 @@
 """可选浏览器验收。强制 Chromium 使用模拟设备，不访问物理摄像头。"""
 
 import argparse
+import base64
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +37,7 @@ def main() -> None:
         page.click("#camera")
         page.wait_for_function("document.querySelector('#fps').textContent.length > 0")
         assert page.evaluate("stream.getAudioTracks().length === 0")
+        assert page.is_hidden("#frame")
         page.evaluate("window.track = stream.getVideoTracks()[0]")
         print("pencil", page.inner_text("#fps"))
         page.get_by_role("button", name="换成彩漫", exact=True).click()
@@ -61,7 +63,17 @@ def main() -> None:
         with page.expect_download() as download:
             page.click("#download")
         assert download.value.path().read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        with page.expect_download() as raw:
+            page.click("#frame")
+        encoded = page.evaluate("""() => {
+            const c = canvas(W,H);
+            c.getContext('2d').putImageData(lastStill.pixels,0,0);
+            return c.toDataURL().split(',')[1];
+        }""")
+        assert raw.value.path().read_bytes() == base64.b64decode(encoded)
+        assert raw.value.path().read_bytes() != download.value.path().read_bytes()
         page.click("#clear")
+        assert page.is_hidden("#frame")
         assert page.locator("#strip button").count() == 0
         # A permission grant arriving after cancel must not restart the camera.
         page.evaluate("""() => {

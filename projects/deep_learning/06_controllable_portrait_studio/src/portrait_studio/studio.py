@@ -148,7 +148,12 @@ class Studio:
 
     def inspect_request(self, request: Request) -> dict:
         """完整试画但不分配候选 ID，不替换作品中待确认的预览。"""
-        return self._evaluate(request, self._state())[0]
+        return self.trial(request)[0]
+
+    def trial(self, request: Request) -> tuple[dict, np.ndarray]:
+        """把同一次检查得到的像素交给本地评审，不从共享的 preview.png 猜测。"""
+        record, pixels, _ = self._evaluate(request, self._state())
+        return record, pixels
 
     def _evaluate(self, request: Request, state: dict) -> tuple[dict, np.ndarray, np.ndarray]:
         if request.style:

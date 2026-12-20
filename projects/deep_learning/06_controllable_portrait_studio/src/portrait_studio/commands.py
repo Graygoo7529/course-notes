@@ -20,7 +20,7 @@ KEEP = {
     "轮廓不变": "outline", "发型不变": "outline", "不要改发型": "outline",
 }
 BACKGROUNDS = {
-    "留白": "white", "白色": "white", "浅蓝色": "blue", "薄荷绿": "mint",
+    "留白": "white", "白色": "white", "浅蓝色": "blue", "薄荷绿": "mint", "轻染薄荷绿": "mint_wash",
     "偏暖一点": "warm", "偏冷一点": "cool", "加网点": "dots", "增加网点": "dots",
 }
 HAIR_LOOKS = {
@@ -158,7 +158,7 @@ def compile_request(text: str, base: int) -> Request:
             if m[1]:
                 constraints.add("hair")
             if m[2] not in BACKGROUNDS:
-                raise ValueError("未知背景要求，请选留白、浅蓝、薄荷绿、冷暖或网点")
+                raise ValueError("未知背景要求，请选留白、浅蓝、薄荷绿、轻染薄荷绿、冷暖或网点")
             operations.append(Plan(base, BACKGROUNDS[m[2]], 1, "background"))
         else:
             if clause.startswith(("只", "请只")):

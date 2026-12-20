@@ -244,6 +244,8 @@ def local_first(query: Query, *, current_finish: str = "none") -> Request | None
     except ValueError:
         # 在线选择表尚无材质层，不能让服务在改写复合请求时偷偷省略它。
         original = normalize_numbers(query.text)
+        if "轻染" in original:
+            raise ConstraintError("轻染只支持本地指令，请核对完整要求") from None
         if (any(word in original for word in (*LOOKS, *TERMS))
                 or ("配" in original and any(word in original for word in PIGMENTS))):
             raise ConstraintError("画法设计仅支持本地起稿，请核对画种和完整要求") from None

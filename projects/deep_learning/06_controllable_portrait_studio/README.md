@@ -41,10 +41,29 @@ SD / Inpainting 给出的是图像，不是一摞带编号的线。只有把某�
 | [21 · 画风与下一笔](docs/21-画风与下一笔.md) | 四种彩稿的可编辑性复核；本地后端设计草案，区分读懂要求、生成候选和确认写入 |
 | [22 · 从定格到下一句话](docs/22-从定格到下一句话.md) | S1/S3 实现：单人照片、语言控制起稿、可解释试画、跨媒介对照、失败与复现 |
 | [23 · 八种画法与单项控制](docs/23-八种画法与单项控制.md) | 选配方、自定双色和纹理、核对起稿与成图，区分能控制的整体效果和不稳定的细节 |
+| [24 · 从一句意境到可核对的修改](docs/24-从一句意境到可核对的修改.md) | S4 本地双路提案、设计修订、画面反馈与期末报告图组 |
 
 ## 当前主线：从照片到可编辑画稿
 
 `06` 自己执行推理，不导入旧工程代码。`--subject` 只接受已登记的 CUHK 验证人物；`--photo` 单独处理本地单人照片或定格原帧，不进入课程评测。Windows x64、Python 3.12。在本目录运行，起稿须用新目录。
+
+### 描述意境或修订设计
+
+`design` 是**只读提案**，不会取景、画图或确认作品。明确的画法和修订不需要模型；自由描述的氛围可用已登记的本地 Qwen3 与 BGE 分析。仅首次缺少模型时手动运行下载脚本，推理不调用外部服务。`--previous` 传上次已核对的完整 `command`，不是图片或聊天记录。
+
+```powershell
+uv sync --locked --extra media
+uv run --locked --extra media python scripts/get_structure_models.py qwen bge
+$idea = "我想要一张像秋天傍晚一样安静的画，有一点怀旧，不要太鲜艳，最好让人第一眼看到的是人物，而不是背景。"
+$a = uv run --locked --extra media python -m portrait_studio . design --models checkpoints $idea | ConvertFrom-Json
+if ($LASTEXITCODE -or $a.status -ne "proposal") { throw $a.message }
+$a | ConvertTo-Json -Depth 6
+# 看过设计后再决定是否修改
+$b = uv run python -m portrait_studio . design --previous $a.command "不要紫色，换成偏绿色的，其他不变" | ConvertFrom-Json
+$b
+```
+
+`changed` 只指**设计参数**。检查 `status`、明确条件、建议和分歧后，可将认可的 `$b.command` 用作下节的 `$text`。若要求原画人物不动，应打开已有作品用 `feedback --base 0` 查看试画建议，再用 `guide` 预览，例如 `背景轻染薄荷绿，人物不动，眼睛不要动`。`--base` 传当前已确认版本。见 [S4 实验与边界](docs/24-从一句意境到可核对的修改.md)。
 
 ### 选择画法再调一项
 

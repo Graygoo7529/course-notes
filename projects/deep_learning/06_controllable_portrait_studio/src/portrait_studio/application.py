@@ -10,6 +10,8 @@ from PIL import Image
 
 from .art import catalog, label
 from .commands import Request, compile_request
+from .feedback import feedback
+from .intent import propose as plan_intent
 from .language import Context, Query, suggest
 from .planning import Refusal
 from .studio import Studio
@@ -104,7 +106,7 @@ def explain(request: Request) -> list[str]:
                     "gold": "增加金色反光", "graphite": "铅笔排线", "clear": "移除材质"}[plan.action]
             notes.append("头发材质："+goal+"。")
         elif plan.target == "background":
-            action = {"white": "留白", "blue": "铺浅蓝色", "mint": "铺薄荷绿", "warm": "加暖色",
+            action = {"white": "留白", "blue": "铺浅蓝色", "mint": "铺薄荷绿", "mint_wash": "轻染薄荷绿", "warm": "加暖色",
                       "cool": "加冷色", "dots": "铺漫画网点", "reset": "恢复底稿"}[plan.action]
             notes.append(f"只在可写背景内{action}，不扩大选区。")
         else:
@@ -156,6 +158,15 @@ class Workshop:
     """持有一帧与一个懒加载 Painter。应用调用使用作品名，不接受任意作品路径。"""
 
     styles = staticmethod(catalog)
+
+    @staticmethod
+    def propose(text: str, *, previous: str | None = None, models: Path | None = None, device: str = "cuda") -> dict:
+        """只读设计；未确认的说法不直接传给画笔、扩散模型或文件系统。"""
+        proposal = plan_intent(text, previous=previous, models=models, device=device)
+        if proposal["status"] == "proposal":
+            request = compile_request(proposal["command"], 0)
+            proposal.update(design=explain(request), review=review(request))
+        return proposal
 
     def __init__(self, root: Path, *, baseline: Path | None = None, parser: Path | None = None):
         self.root = root.resolve()
@@ -221,6 +232,10 @@ class Workshop:
     def inspect(self, name: str) -> dict:
         with self._lock:
             return capabilities(Studio(self._path(name)))
+
+    def feedback(self, name: str, base: int) -> dict:
+        with self._lock:
+            return feedback(Studio(self._path(name)), base)
 
     def image(self, name: str, *, candidate: str | None = None, diff: bool = False) -> Image.Image:
         with self._lock:

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸上 · 只换一个颜色</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--delta-bg,#f9f7f1);color:var(--delta-fg,#263937);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;--line:var(--delta-border,#d9d7cf);--card:var(--delta-surface,#fff);--quiet:var(--delta-muted,#626a65);--green:#196451}
+html[data-delta-theme=dark] body{--green:#8ed7c1}
+main{max-width:1020px;margin:auto;padding:clamp(12px,3vw,32px)}
+h1,h2,p,figure{margin:0}
+h1{font:700 clamp(24px,4vw,34px)/1.5 Georgia,serif;letter-spacing:.03em;margin:5px 0}
+h2{font-size:16px;margin:10px 0}
+small,footer,figcaption{font-size:12px;color:var(--quiet)}
+b,summary{color:var(--green)}
+.bar,.row,nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{justify-content:space-between}
+.kicker{font:600 11px monospace;letter-spacing:.15em;color:var(--green)}
+button,select{border:1px solid var(--line);border-radius:12px;color:inherit;background:var(--card);font:inherit;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--green)}
+button[aria-pressed=true]{background:#195746;color:white;border-color:#195746}
+nav{gap:20px;border-bottom:1px solid var(--line);margin:12px 0 15px}
+nav button,nav button[aria-pressed=true]{padding:8px 0;border:none;border-bottom:3px solid transparent;background:transparent;border-radius:0;font-weight:600}
+nav button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+.turn{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.turn div{border-left:3px solid #9a829c;padding-left:12px}
+.turn div+div{border-color:#459d7f}
+.turn p{margin:4px 0}
+.paintings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.picture{aspect-ratio:4/5;background:var(--card);border-radius:8px;overflow:hidden;display:grid;place-items:center;font-size:12px;text-align:center;color:var(--quiet);position:relative}
+.picture img{width:100%;height:100%;position:absolute;object-fit:contain}
+.paintings label{display:block;margin:0 0 6px;font-size:14px;font-weight:600}
+figcaption{padding:4px 0}
+.note{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 16px;margin:12px 0}
+details,footer{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+summary{cursor:pointer;font-weight:600}
+details p{margin-top:8px}
+[hidden]{display:none!important}
+@media(max-width:680px){.turn{grid-template-columns:1fr;gap:10px}.paintings{grid-template-columns:1fr 1fr}.turn p{font-size:13px}button,select{font-size:13px;padding:6px 9px}nav{gap:14px}}
+</style>
+<main>
+  <div class="bar"><span class="kicker">纸上 / PORTRAIT STUDIES　24</span><small>验证集 · 离线实验回放</small></div>
+  <h1>只换一个颜色，脸还一样吗？</h1>
+  <nav><button id="story" aria-pressed="true">01　两句话与一次局部试画</button><button id="paper" aria-pressed="false">02　报告图组</button></nav>
+  <section id="lesson">
+    <div class="turn">
+      <div><b>第一句 · 设计</b><p id="input"></p><small id="first"></small></div>
+      <div><b>第二句 · 修订</b><p id="change"></p><small id="second"></small></div>
+    </div>
+    <div class="bar">
+      <div class="row"><button id="prev" aria-label="上一位">←</button><select id="person" aria-label="验证人物"></select><button id="next" aria-label="下一位">→</button></div>
+      <small>前两张是独立新作，后两张均从第二张试画。</small>
+    </div>
+    <div class="paintings" id="works"></div>
+    <div class="note" id="result" role="status"></div>
+    <details><summary>两路模型读到了什么？</summary>
+      <p>原话明确要求「不要太鲜艳」和「第一眼看到的是人物」。藤紫配杏黄、层次水彩是画室提出的建议。修订时「偏绿」是原意，松绿配薄荷是具体落地方式，其余设计参数原样继承。</p>
+      <p>Qwen 与 BGE 都倾向保留正常背景，后者还选了浓彩。程序按原话保留淡彩、突出人物。两路分歧不等于用户自相矛盾，提案需要用户核对。</p>
+    </details>
+    <details><summary>如何读这些数值？</summary>
+      <p id="stats"></p>
+      <p>每张图下的「绿」与「跨度」在第二张作品的可写背景上计算。绿色指色相 90° 至 180°（不含上界）、RGB 最大与最小通道相差至少 12；跨度是该通道差的均值。紫色筛查使用 255° 至 300°。淡色可能落在阈值以下。它们不是审美或身份评分。</p>
+      <p>重画以第一张五官锁区为参照，局部修改以第二张的允许区和锁区为准。两档底色只在原选区内侧羽化，发际处可能保留旧色。这是边界取舍，不应自动扩大权限。</p>
+    </details>
+  </section>
+  <section id="evidence" hidden>
+    <p><b>语言改变设计，设计改变起稿，起稿参与深度生成。</b> 需要保留原画时，直接修改已有区域或笔层。</p>
+    <div id="groups"></div>
+    <small>统一人物 f1-014-01 · 主种子 42 · 素描来自 05 的配对验证，彩色来自 06 的独立新作 V0，未把两套权重或评价口径混作一次对照。</small>
+  </section>
+  <footer>仅供课程研究 · 不含源照片，不发送数据，不运行模型。缩略图为真实成图和只读候选；过滤项不展示、不补抽。</footer>
+</main>
+<script>
+const data=__STUDY__;
+const $=id=>document.getElementById(id),people=Object.keys(data.people);
+function tile(title,image,caption){
+  const f=document.createElement("figure"),name=document.createElement("label"),box=document.createElement("div"),note=document.createElement("figcaption");
+  name.textContent=title;box.className="picture";note.textContent=caption;
+  if(image){const im=new Image();im.src=image;im.alt=title;box.append(im)}
+  else box.textContent=caption;
+  f.append(name,box);if(image)f.append(note);return f;
+}
+function meter(stats){return `绿 ${stats.green_pct.toFixed(2)}% · 跨度 ${stats.chroma.toFixed(1)}`}
+function render(){
+  const row=data.people[$("person").value],grid=$("works");
+  grid.replaceChildren(tile("藤紫配杏黄",row.before,row.before?"第一份设计":"本次被过滤"),
+    tile("松绿配薄荷",row.after,row.after?meter(row.background):"本次被过滤"));
+  for(const soft of [true,false]){
+    const opt=row.options?.find(q=>q.text.includes(soft?"轻染":"换成"));
+    grid.append(tile(soft?"局部轻染 · 15%":"局部铺色 · 85%",opt?.image,opt?meter(opt.after):"无可用候选"))
+  }
+  const a=row.delta?`重画后，原作五官区平均色阶差 ${row.delta.lock_mae.toFixed(2)}。`:"没有完整两稿，不计算重画差异。";
+  const b=row.options?.length?`局部候选的锁区与区外均无变化。绿色修订稿全图有 ${row.whole} 个像素落在紫色筛查范围。`:"";
+  $("result").textContent=a+b;
+}
+function mode(paper){
+  $("story").setAttribute("aria-pressed",String(!paper));$("paper").setAttribute("aria-pressed",String(paper));
+  $("lesson").hidden=paper;$("evidence").hidden=!paper;
+}
+$("story").onclick=()=>mode(false);$("paper").onclick=()=>mode(true);
+function step(delta){const p=$("person");p.selectedIndex=(p.selectedIndex+delta+p.length)%p.length;render()}
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+people.forEach((name,i)=>$("person").add(new Option(`${i+1} / ${people.length}　${name}`,name)));
+$("person").onchange=render;$("person").value="m-061-01";
+for(const key of ["input","change"])$(key).textContent=data[key];
+$("first").textContent=data.commands[0];$("second").textContent=data.commands[1];
+const s=data.summary;
+$("stats").textContent=`19 人各生成两次：首稿 ${s.valid.before}/19，修订稿 ${s.valid.after}/19，两端均有效 ${s.pairs} 人。固定原照预测背景内的绿色比例平均改变 ${s.green_pct.mean.toFixed(2)} 个百分点。`;
+const captions=[
+  ["素描 · 结构与感知的取舍","画师参考","cGAN","融合 0.35","融合 0.60"],
+  ["水彩 · 逐项修订，前项保留","暮色水彩","+ 靛蓝配杏黄","+ 淡彩","+ 突出人物"],
+  ["漫画 · 逐项修订，前项保留","霓虹漫画","+ 松绿配珊瑚","+ 网点底","+ 多留白"]
+];
+data.pictures.forEach((row,i)=>{
+  const h=document.createElement("h2"),g=document.createElement("div");
+  h.textContent=captions[i][0];g.className="paintings";
+  row.forEach((image,j)=>g.append(tile(captions[i][j+1],image,"")));
+  $("groups").append(h,g)
+});
+render();
+</script>
+</html>

@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from .application import Workshop, advise, capabilities, preview
 from .assets import Canvas, read_mask, synthetic, validation_frame
 from .commands import compile_request
+from .feedback import feedback
 from .planning import Plan
 from .studio import Studio
 
@@ -52,6 +53,13 @@ def main() -> None:
     parser.add_argument("project", type=Path, help="作品目录")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("styles", help="列出画法、可覆盖的起稿选项与颜料，不打开作品")
+    design = commands.add_parser("design", help="只提出一份整体设计，不创建或修改作品")
+    design.add_argument("--previous", help="上次已核对的规范设计指令；只覆盖本次明确指定的参数")
+    design.add_argument("--models", type=Path, help="需要理解氛围时，显式指定本地 Qwen 与 BGE 目录")
+    design.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
+    design.add_argument("text")
+    assess = commands.add_parser("feedback", help="测量已确认画面的背景颜色，并只读试画局部建议")
+    assess.add_argument("--base", type=int, required=True)
     for name, help_text in (("paint", "按中文配方生成新作"), ("sketch", "只看媒介起稿，不加载扩散或创建作品")):
         paint = commands.add_parser(name, help=help_text+"，需要 media 和 CUDA")
         source = paint.add_mutually_exclusive_group(required=True)
@@ -96,6 +104,13 @@ def main() -> None:
     try:
         if args.command == "styles":
             result = Workshop.styles()
+        elif args.command == "design":
+            try:
+                result = Workshop.propose(args.text, previous=args.previous, models=args.models, device=args.device)
+            except ModuleNotFoundError as exc:
+                if exc.name not in ("torch", "transformers"):
+                    raise
+                parser.error("本地氛围规划需要 uv run --locked --extra media python ...")
         elif args.command in ("paint", "sketch"):
             if args.project.exists():
                 raise FileExistsError("请使用新的输出目录")
@@ -144,6 +159,8 @@ def main() -> None:
                     result = preview(studio, args.base, args.text)
                 case "capabilities":
                     result = capabilities(studio)
+                case "feedback":
+                    result = feedback(studio, args.base)
                 case "confirm":
                     result = {"confirmed": studio.confirm(args.id), "current": studio.status()["current"]}
                 case "cancel":

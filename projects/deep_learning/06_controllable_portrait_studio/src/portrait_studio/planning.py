@@ -14,7 +14,7 @@ class Refusal(ValueError):
         super().__init__(message)
 
 
-BACKGROUND_EFFECTS = ("white", "blue", "mint", "warm", "cool", "dots", "reset")
+BACKGROUND_EFFECTS = ("white", "blue", "mint", "mint_wash", "warm", "cool", "dots", "reset")
 # 视觉目标 → (局部媒介覆盖；None 表示跟随原稿, 明暗策略)
 FINISHES = {
     "depth": (None, "depth"), "fullness": (None, "fullness"), "shine": (None, "shine"),

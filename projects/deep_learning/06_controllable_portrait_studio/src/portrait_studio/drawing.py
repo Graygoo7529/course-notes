@@ -76,8 +76,11 @@ def backdrop(base: np.ndarray, mask: np.ndarray, effect: str) -> np.ndarray:
         t = (x / mask.shape[1] + y / mask.shape[0])[:, :, None]/2
         pigment = (1-t)*left + t*right
         amount = 0.48
+    elif effect in ("mint", "mint_wash"):
+        pigment = np.array([144, 229, 204])
+        amount = 0.15 if effect == "mint_wash" else 0.85
     else:
-        pigment = np.array({"white": [255, 255, 255], "blue": [154, 211, 255], "mint": [144, 229, 204]}[effect])
+        pigment = np.array({"white": [255, 255, 255], "blue": [154, 211, 255]}[effect])
         amount = 1 if effect == "white" else 0.85
     blur = Image.fromarray(mask.astype(np.uint8)*255).filter(ImageFilter.GaussianBlur(4))
     weight = np.clip((np.asarray(blur, dtype=float)/255 - 0.5)*2, 0, 1)*mask*amount

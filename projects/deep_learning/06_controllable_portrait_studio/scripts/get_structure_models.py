@@ -6,13 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
+from portrait_studio.text_models import FILES, MODELS, QWEN, REVISION
 from portrait_studio.validation import checked
-if __package__:
-    from .plan_structure import FILES, QWEN, REVISION
-    from .structure_text import MODELS
-else:
-    from plan_structure import FILES, QWEN, REVISION
-    from structure_text import MODELS
 
 
 def fetch(root: Path, name: str) -> None:

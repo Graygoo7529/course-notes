@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 
-from portrait_studio.validation import checked
+from portrait_studio.text_models import QWEN, REVISION, local_model
 if __package__:
     from .structure_text import CHALLENGE, GROUPS, SEEN, STUDY
     from .train_structure import fit_readout, goals, readout
@@ -16,15 +16,6 @@ else:
     from train_structure import fit_readout, goals, readout
 
 
-QWEN = "Qwen/Qwen3-0.6B"
-REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
-FILES = {
-    "config.json": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
-    "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
-    "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
-    "generation_config.json": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
-    "model.safetensors": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
-}
 QUESTIONS = (
     "最终要让发尾到哪里？A. 嘴唇、嘴角的高度 B. 下巴、下颌的高度 C. 未说明或不确定",
     "最终要哪种弯曲？A. 平直无卷 B. 微卷、小幅起伏 C. 明显波浪、大卷 D. 上直下卷，耳下才卷 E. 未说明或不确定",
@@ -51,20 +42,6 @@ def contrasts() -> list[tuple[str, int]]:
             result.extend([(f"长度别到{other}，改到{length}，{style}", key),
                            (f"画成{style}，留到{length}而不是{other}", key)])
     return result
-
-
-def local_model(root: Path, device: str):
-    from transformers import AutoTokenizer, Qwen3ForCausalLM
-
-    folder = root/QWEN.split("/")[1]
-    for file, digest in FILES.items():
-        checked(folder, file, digest)
-    tok = AutoTokenizer.from_pretrained(folder, local_files_only=True, padding_side="left")
-    if tok is None:
-        raise ValueError("缺少 Qwen 分词器")
-    model = Qwen3ForCausalLM.from_pretrained(folder, local_files_only=True, use_safetensors=True,
-                                            dtype=torch.bfloat16 if device == "cuda" else torch.float32).to(device).eval()
-    return tok, model
 
 
 @torch.inference_mode()

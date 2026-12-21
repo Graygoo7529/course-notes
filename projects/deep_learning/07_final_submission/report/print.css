@@ -1,0 +1,50 @@
+@page {
+  size: A4;
+  margin: 18mm 21mm 19mm;
+  @bottom-center { content: counter(page); font: 10pt "Times New Roman"; }
+}
+body {
+  margin: 0 auto;
+  color: #111;
+  font: 10.5pt/1.51 "Times New Roman", "SimSun", serif;
+  text-align: justify;
+  max-width: 168mm;
+  line-break: strict;
+}
+h1, h2, h3, strong { font-family: "Times New Roman", "SimHei", sans-serif; }
+h1, h2, h3 { line-height: 1.35; margin: .8em 0 .4em; break-after: avoid; }
+h1 { font-size: 17pt; margin-top: 0; }
+h1, h1 + p, #摘要 { text-align: center; }
+h2 { font-size: 14pt; }
+h3 { font-size: 12pt; }
+p { margin: .48em 0; orphans: 2; widows: 2; }
+a { color: inherit; text-decoration: none; }
+code { font: .92em "Times New Roman", "SimSun", serif; overflow-wrap: anywhere; }
+math { font-family: "Cambria Math", math; }
+math[display=block] { margin: .7em 0; font-size: 11pt; }
+p:has(+ p > math[display=block]) { break-after: avoid; }
+img { display: block; margin: auto; width: 100%; max-height: 148mm; object-fit: contain; }
+img[alt^="同一人的三个预测场"] { max-height: 120mm; }
+p:has(img) { margin: 1em 0 .3em; break-after: avoid; }
+p:has(img) + p, p:has(+ table), p:has(math[display=block]) { break-inside: avoid; }
+p:has(img) + p, p:has(+ table) { font-size: 9.5pt; line-height: 1.42; }
+p:has(+ table) { break-after: avoid; margin-top: 1em; }
+table {
+  margin: .35em auto 1em;
+  border-collapse: collapse;
+  border-block: 1.2pt solid;
+  font-size: 9.5pt;
+  line-height: 1.35;
+  width: 100%;
+  break-inside: avoid;
+}
+col { width: auto !important; }
+thead { border-bottom: .6pt solid; }
+th, td { padding: 2pt 4pt; }
+tr > :first-child { text-align: left; white-space: nowrap; }
+#参考文献 ~ p { font-size: 9.5pt; line-height: 1.4; break-inside: avoid; }
+@media screen {
+  body { padding: 2em 1em; }
+  a { color: #006798; }
+  table, math[display=block] { overflow-x: auto; }
+}

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="885" viewBox="0 0 1600 885" role="img" aria-labelledby="title desc">
+  <title id="title">从人像生成到分层编辑的计算图</title>
+  <desc id="desc">配对生成器给出全脸初稿。语言与人脸锚点决定局部目标，结构场引导正向落笔。保留笔层和扩散精修是不同输出。已有位图可另行估计笔层；高光只需改变材质。核验针对被要求改变和被要求保持的量。</desc>
+  <defs>
+    <style>
+      text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:31px;fill:#172334;text-anchor:middle}
+      .h{font-weight:bold;text-anchor:start;font-size:34px}
+      .s{font-size:27px}
+      .learn{fill:#e3f1f9;stroke:#006798;stroke-width:2.5}
+      .op{fill:white;stroke:#556576;stroke-width:2}
+      .rep{fill:#fff1e7;stroke:#b8440c;stroke-width:2.5}
+      .a,.opt{stroke:#263e52;stroke-width:3;fill:none;marker-end:url(#end)}
+      .opt{stroke-dasharray:10 7}
+      .rule{stroke:#adbac6;stroke-width:2}
+    </style>
+    <marker id="end" markerWidth="5" markerHeight="5" refX="4.7" refY="2.5" orient="auto"><path d="M0 0 5 2.5 0 5Z" fill="#263e52"/></marker>
+  </defs>
+  <rect width="1600" height="885" fill="white"/>
+  <text x="20" y="46" class="h">(a) 全脸生成</text>
+  <rect x="574" y="21" width="33" height="24" class="learn"/><text x="706" y="44" class="s">自训或适配</text>
+  <rect x="826" y="21" width="33" height="24" class="rep"/><text x="953" y="44" class="s">显式表示</text>
+  <rect x="1067" y="21" width="33" height="24" class="op"/><text x="1208" y="44" class="s">输入或算子</text>
+  <path d="M1340 34h73" class="opt"/><text x="1507" y="44" class="s">可选分支</text>
+  <rect x="20" y="90" width="174" height="86" class="op"/><text x="107" y="144">照片 X</text>
+  <path class="a" d="M194 133H246"/>
+  <rect x="250" y="90" width="218" height="86" class="learn"/><text x="359" y="144">cGAN 的 G</text>
+  <path class="a" d="M468 133H519"/>
+  <rect x="523" y="90" width="190" height="86" class="rep"/><text x="618" y="144">结构稿 S</text>
+  <path class="a" d="M713 133H766"/>
+  <rect x="770" y="90" width="241" height="86" class="op"/><text x="890" y="127">媒介起稿</text><text x="890" y="160" class="s">灰稿时 J = S</text>
+  <path d="M1011 133H1066" class="a"/>
+  <rect x="1070" y="90" width="243" height="86" class="learn"/><text x="1192" y="127">SD + LoRA</text><text x="1192" y="160" class="s">图生图精修</text>
+  <path class="a" d="M1313 133H1366"/>
+  <rect x="1370" y="90" width="210" height="86" class="rep"/><text x="1475" y="144">人像底稿</text>
+  <path d="M107 176v50h141" class="opt"/>
+  <text x="546" y="236" class="s">19 类解析 + 媒介、色板与纹理条件</text>
+  <path d="M822 226h68v-47" class="opt"/>
+  <path class="rule" d="M20 268H1580"/>
+  <text x="20" y="315" class="h">(b) 条件设计与落笔</text>
+  <path class="a" d="M1475 176v113H580v69"/>
+  <text x="987" y="328" class="s">当前素描与空间锚点</text>
+  <rect x="20" y="363" width="150" height="95" class="op"/><text x="95" y="421">指令 T</text>
+  <path class="a" d="M170 410h43"/>
+  <rect x="217" y="363" width="205" height="95" class="rep"/><text x="320" y="403">设计因子 p</text><text x="320" y="440" class="s">长度、卷度等</text>
+  <path class="a" d="M422 410h39"/>
+  <rect x="465" y="363" width="230" height="95" class="learn"/><text x="580" y="404">StructureNet</text><text x="580" y="440" class="s">多尺度调制</text>
+  <path class="a" d="M695 410h41"/>
+  <rect x="740" y="363" width="207" height="95" class="rep"/><text x="844" y="404">目标场 D</text><text x="844" y="440" class="s">覆盖、切线</text>
+  <path class="a" d="M947 410h38"/>
+  <rect x="989" y="363" width="155" height="95" class="learn"/><text x="1066" y="421">Brush</text>
+  <path class="a" d="M1144 410h46"/>
+  <rect x="1194" y="363" width="386" height="95" class="rep"/><text x="1387" y="404">灰底 B 与编号笔层 E</text><text x="1387" y="440" class="s">重新渲染同一组路径</text>
+  <path class="opt" d="M320 458v66h143"/>
+  <rect x="467" y="490" width="298" height="68" class="op"/><text x="616" y="535">解析几何草稿</text>
+  <path class="opt" d="M765 524h174"/>
+  <path class="opt" d="M1387 458v26h-311v12"/>
+  <rect x="943" y="500" width="266" height="68" class="op"/><text x="1076" y="545">局部扩散</text>
+  <path class="a" d="M1209 534h62"/>
+  <text x="1426" y="544">位图，无逐笔对应</text>
+  <path class="rule" d="M20 597H1580"/>
+  <text x="20" y="649" class="h">(c) 已有作品上的独立操作</text>
+  <text x="766" y="648" class="s">操作对象</text><text x="1143" y="648" class="s">变化量</text><text x="1447" y="648" class="s">保持量</text>
+  <text x="114" y="723">已有位图</text><path class="opt" d="M216 713h46"/>
+  <rect x="266" y="678" width="305" height="69" class="learn"/><text x="418" y="724">StrokeNet + 拟合</text>
+  <path class="opt" d="M571 713h46"/>
+  <rect x="621" y="678" width="290" height="69" class="rep"/><text x="766" y="724">估计或原生笔层</text>
+  <path class="a" d="M911 713h67"/>
+  <text x="1143" y="723">笔宽 w → 0.65 w</text><text x="1447" y="723">路径、墨量</text>
+  <text x="114" y="831">底稿发区</text><path class="a" d="M216 821h46"/>
+  <rect x="266" y="786" width="305" height="69" class="op"/><text x="418" y="832">双角流场与光带</text>
+  <path class="a" d="M571 821h46"/>
+  <rect x="621" y="786" width="290" height="69" class="rep"/><text x="766" y="832">发束材质层</text>
+  <path class="a" d="M911 821h67"/>
+  <text x="1143" y="831">局部反光强度</text><text x="1447" y="831">轮廓、笔层</text>
+</svg>

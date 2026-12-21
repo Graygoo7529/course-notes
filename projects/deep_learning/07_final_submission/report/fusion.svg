@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="856" viewBox="0 0 1600 856" role="img" aria-labelledby="title desc">
+  <title id="title">全脸生成、侧发设计与正向画笔的监督信号</title>
+  <desc id="desc">三项任务分别训练。全脸生成由配对数据监督，低秩增量只用画稿训练。侧发条件在三个尺度调制 U-Net，监督来自几何教师。画笔在两个宽度下共用笔参数和可微渲染器。三个判别器独立且只用于训练。</desc>
+  <defs>
+    <marker id="end" markerWidth="5" markerHeight="5" refX="4.6" refY="2.5" orient="auto"><path d="M0 0 5 2.5 0 5Z" fill="#233d51"/></marker>
+    <marker id="cond" markerWidth="5" markerHeight="5" refX="4.6" refY="2.5" orient="auto"><path d="M0 0 5 2.5 0 5Z" fill="#b8440c"/></marker>
+    <style>
+      text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:30px;fill:#172334;text-anchor:middle}
+      .h{font-weight:bold;text-anchor:start;font-size:34px}
+      .s{font-size:27px}
+      .b{fill:#e3f1f9;stroke:#006798;stroke-width:2}
+      .a,.skip,.c{stroke:#233d51;stroke-width:3;fill:none;marker-end:url(#end)}
+      .skip{stroke-dasharray:8 5}
+      .c{stroke:#b8440c;marker-end:url(#cond)}
+      .r{stroke:#9fadb9;stroke-width:2}
+      .o{fill:#b8440c}
+    </style>
+  </defs>
+  <rect width="1600" height="856" fill="white"/>
+  <text x="20" y="44" class="h">(a) 配对翻译与风格适配</text>
+  <text x="1412" y="44" class="s">仅训练时使用</text>
+  <path class="r" d="M1243 15V840M20 252H1580M20 605H1580"/>
+  <text x="106" y="120">照片 X</text><path class="a" d="M194 110h60"/>
+  <rect x="258" y="74" width="300" height="72" class="b"/><text x="408" y="121">门控 U-Net · G</text>
+  <path class="a" d="M558 110h52"/><text x="702" y="120">灰稿 S</text>
+  <path class="a" d="M781 110h69"/><rect x="854" y="74" width="326" height="72" class="b"/><text x="1017" y="121">VAE → 去噪 → 解码</text>
+  <text x="122" y="211">画师稿 Y</text><path class="a" d="M220 201h78"/><text x="542" y="211">冻结底座 · 低秩噪声回归</text>
+  <path class="c" d="M770 201h247v-51"/><text x="894" y="186" class="s o">LoRA</text>
+  <text x="1412" y="112">PatchGAN (X, S)</text>
+  <text x="1412" y="159" class="s">真对照 (X, Y)</text>
+  <text x="1412" y="207" class="s">70 × 70 感受野</text>
+  <text x="20" y="300" class="h">(b) StructureNet</text>
+  <text x="695" y="299" class="s o">设计编码 e → FiLM：逐通道缩放与平移</text>
+  <text x="120" y="420">空间输入</text><text x="120" y="461" class="s">9 × 120 × 96</text>
+  <path class="a" d="M218 431H257"/>
+  <rect x="261" y="382" width="99" height="98" class="b"/><text x="310" y="442">12</text>
+  <path class="a" d="M360 431H382V497H405"/>
+  <rect x="409" y="460" width="99" height="75" class="b"/><text x="459" y="509">24</text>
+  <path class="a" d="M508 497H528V550H553"/>
+  <rect x="557" y="520" width="112" height="60" class="b"/><text x="613" y="561">48</text>
+  <path class="a" d="M669 550H692V497H717"/>
+  <rect x="721" y="460" width="99" height="75" class="b"/><text x="771" y="509">24</text>
+  <path class="a" d="M820 497H843V431H868"/>
+  <rect x="872" y="382" width="99" height="98" class="b"/><text x="922" y="442">12</text>
+  <path class="skip" d="M360 392H867"/><path class="skip" d="M508 468H716"/>
+  <path class="c" d="M613 324V516"/><path class="c" d="M613 334H771V456"/><path class="c" d="M771 334H922V378"/>
+  <path class="a" d="M971 431H1018"/>
+  <text x="1121" y="420">目标场 D</text><text x="1121" y="461" class="s">3 × 120 × 96</text>
+  <text x="1412" y="352">36 束几何教师</text>
+  <text x="1412" y="402" class="s">覆盖 BCE + 方向误差</text>
+  <text x="1412" y="490">条件判别器</text>
+  <text x="1412" y="535" class="s">G2：真 / 假场</text>
+  <text x="1412" y="575" class="s">G3：另加错配文本</text>
+  <text x="20" y="653" class="h">(c) Brush</text>
+  <text x="130" y="729">教师场裁块</text><text x="130" y="772" class="s">3 × 64 × 64</text>
+  <path class="a" d="M235 744H283"/>
+  <rect x="287" y="697" width="216" height="93" class="b"/><text x="395" y="736">卷积预测</text><text x="395" y="773" class="s">8 × 16 槽</text>
+  <path class="a" d="M503 744H560"/><text x="685" y="734">共享笔层 E</text><text x="685" y="773" class="s">中心固定</text>
+  <path class="a" d="M815 744H850V696H891"/><path class="a" d="M850 744V792H891"/>
+  <text x="1051" y="706">渲染 R(E, 1)</text><text x="1051" y="802">渲染 R(E, 0.65)</text>
+  <text x="1412" y="683">存在性 + 切线</text>
+  <text x="1412" y="727" class="s">两档图像监督</text>
+  <text x="1412" y="785">可选局部判别器</text>
+  <text x="1412" y="828" class="s">结构场与原宽渲染</text>
+</svg>

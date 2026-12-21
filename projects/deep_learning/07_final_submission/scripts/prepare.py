@@ -43,7 +43,7 @@ def finish(out: Path, dest: Path) -> None:
     out.rename(dest)
 
 
-def check_split(base: Path) -> list[str]:
+def check_split(base: Path) -> dict[str, list[str]]:
     manifest = base / "data/splits/cuhk_subject_splits.json"
     for path, expected in [(manifest, SPLIT_SHA), (base / "configs/default.toml", CONFIG_SHA)]:
         if hashlib.sha256(path.read_text("utf-8").encode()).hexdigest() != expected:
@@ -56,7 +56,7 @@ def check_split(base: Path) -> list[str]:
             raise ValueError("JSON 和 CSV 划分或顺序不一致")
     if len({r[1] for r in rows}) != 188 or [len(split[k]) for k in ("train", "val", "test")] != [131, 19, 38]:
         raise ValueError("划分人数或身份互斥检查失败")
-    return [r["subject_id"] for r in split["val"]]
+    return {k: [r["subject_id"] for r in split[k]] for k in ("train", "val", "test")}
 
 
 def export_code(out: Path) -> None:
@@ -124,6 +124,10 @@ def export_evidence(out: Path) -> None:
     base = PROJECTS["05"] / "outputs"
     studio = PROJECTS["06"] / "outputs"
     copy(ROOT.parent / "04_unet_face_cartoon/samples.json", out / "data/public-samples.json")
+    for name in ("freeze.json", "protocol.md", "matrix/summary.json",
+                 "scored/summary.json", "scored/cases.csv", "scored/diversity.csv"):
+        copy(base / "test-38" / name, out / "evidence/test-38" / name)
+    copy(ROOT / "test-38.sha256", out / "evidence/test-38.sha256")
     for name in ("validation/summary.json", "scored/summary.json", "scored/cases.csv",
                  "scored/diversity.csv", "header-check.csv"):
         copy(base / "repro-21" / name, out / "evidence/repro-21" / name)
@@ -133,12 +137,25 @@ def export_evidence(out: Path) -> None:
     for name in ("supervised.json", "adv.json", "adv_fm.json"):
         copy(base / "gan-ablation-18" / name, out / "evidence/gan-ablation-18" / name)
     copy(base / "cuhk_audit.json", out / "evidence/cuhk_audit.json")
-    for name in ("e3-tone-final/metrics.json", "compose-val/report.json", "experiments/edits-20/run.json",
+    for name in ("e3-validation/metrics.json", "e3-tone-final/metrics.json", "compose-val/report.json",
+                 "m345-val/run.json", "m345-edits/checks.json", "experiments/structure-bge-19/run.json",
+                 "experiments/factor-bge-19/run.json", "experiments/brush-19/run.json",
+                 "experiments/real-flow-20/run.json", "experiments/finish-1/cases.csv",
+                 "experiments/finish-1/run.json", "experiments/s1-delta-eval/metrics.json",
+                 "experiments/profile-final/metrics.json", "experiments/review-18/metrics.json",
+                 "experiments/review-18/review.json", "experiments/semantic-16-dev/run.json",
+                 "experiments/semantic-16-other/run.json",
+                 "experiments/learned-19/run.json", "experiments/learned-qwen-19/run.json",
+                 "experiments/edits-20/run.json", "experiments/22-val/report.json",
+                 "experiments/22-verified-val/checks.json",
                  "experiments/23-val/report.json", "experiments/24-replay-val/report.json",
                  "experiments/25-wide-val/report.json",
                  "experiments/26-band/report.json", "experiments/26-paper-val/report.json",
                  "experiments/26-paper-public/report.json", "experiments/28-paper-prior.json"):
         copy(studio / name, out / "evidence/studio" / name)
+    scores = json.loads((studio / "experiments/design-20/scores.json").read_bytes())["scores"]
+    (out / "evidence/studio/experiments/20-plans.json").write_text(
+        json.dumps(scores, ensure_ascii=False, indent=2), encoding="utf-8")
     # 仅保留配色开发题的规范化结果，不复制服务日志、模型原文或账户信息。
     advisors = {}
     for provider in ("openai", "gemini"):
@@ -169,15 +186,15 @@ def prepare(name: str, weights: bool, portraits: bool) -> Path:
             export_weights(out)
         if portraits:
             from scripts.figures import render
-            from scripts.verify import check_tables, check_validation
+            from scripts.verify import check_evidence
 
             export_evidence(out)
-            copy(ROOT / "report/报告.md", out / "report/报告.md")
+            for file in ("报告.md", "architecture.svg", "fusion.svg"):
+                copy(ROOT / "report" / file, out / "report" / file)
             copy(ROOT / "demo/答辩.md", out / "demo/答辩.md")
             ids = check_split(out / "code/05")
-            check_validation(out / "evidence", ids)
-            check_tables(out)
-            render(out, PROJECTS["05"] / "outputs", PROJECTS["06"] / "outputs/experiments", ids)
+            check_evidence(out, ids["val"], ids["test"])
+            render(out, PROJECTS["05"] / "outputs", PROJECTS["06"] / "outputs/experiments", ids["test"])
         hashes = [f"{digest(p)}  {p.relative_to(out).as_posix()}\n"
                   for p in sorted(out.rglob("*")) if p.is_file()]
         (out / "SHA256SUMS").write_text("".join(hashes), encoding="utf-8", newline="\n")
@@ -192,6 +209,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("name", help="local/ 下的新目录名")
     cli.add_argument("--weights", action="store_true", help="附上指定自训权重与加载元数据")
-    cli.add_argument("--portraits", action="store_true", help="本机授权使用：附验证报告、明细与含人像图版")
+    cli.add_argument("--portraits", action="store_true", help="本机授权使用：含训练、验证与独立测试人像、论文与明细")
     args = cli.parse_args()
     print(prepare(args.name, args.weights, args.portraits))

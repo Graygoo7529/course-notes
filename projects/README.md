@@ -14,7 +14,7 @@
 | [04_unet_face_cartoon](deep_learning/04_unet_face_cartoon/README.md) | 作业 4 | CelebAMask-HQ UNet 语义分割引导的人脸漫画生成 | [技术路线](deep_learning/04_unet_face_cartoon/docs/技术路线.md) · [实现说明](deep_learning/04_unet_face_cartoon/docs/实现说明.md) |
 | [05_final_face_sketch_synthesis](deep_learning/05_final_face_sketch_synthesis/README.md) | 期末综合考核 | 多模型（Res-FCN / 门控 U-Net / PatchGAN / SD-LoRA 融合）人脸素描生成与 SVG 矢量化 | [执行计划与可行性](deep_learning/05_final_face_sketch_synthesis/docs/01-完整执行计划与可行性分析.md) · [思路与技巧详解](../深度学习应用/深度学习应用（x）：期末作业整体思路和技巧设计详解.md) |
 | [06_controllable_portrait_studio](deep_learning/06_controllable_portrait_studio/README.md) | 期末拓展 | 语义引导的媒介起稿、局部精修与可编辑笔层 | [系统表示与架构](deep_learning/06_controllable_portrait_studio/docs/01-系统表示与架构.md) |
-| [07_final_submission](deep_learning/07_final_submission/README.md) | 期末交付 | 验证版报告、算法副本、数据与权重说明、答辩排练 | [报告初稿](deep_learning/07_final_submission/report/报告.md) · [答辩稿](deep_learning/07_final_submission/demo/答辩.md) |
+| [07_final_submission](deep_learning/07_final_submission/README.md) | 期末交付 | 系统架构、独立测试、算法副本、数据与权重说明、答辩排练 | [实验报告](deep_learning/07_final_submission/report/报告.md) · [答辩稿](deep_learning/07_final_submission/demo/答辩.md) |
 
 ## 大数据与舆论分析导论（`opinion_analysis/`）
 

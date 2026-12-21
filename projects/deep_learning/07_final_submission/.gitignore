@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+/local/
+/report/figures/
+*.docx
+*.pdf
+*.zip
+*.pt
+*.pth
+*.safetensors
+*.onnx

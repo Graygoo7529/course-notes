@@ -1,0 +1,12 @@
+[project]
+name = "face-sketch-submission"
+version = "0.1.0"
+description = "深度学习应用期末：验证图版与本地交付副本"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pillow>=11,<13", "resvg-py>=0.2,<1"]
+
+[dependency-groups]
+dev = ["ty"]
+
+[tool.ty.src]
+include = ["scripts", "tests"]

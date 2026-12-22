@@ -162,3 +162,32 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(c.get(url+"/image").content, image)
         self.assertEqual(c.post(url+"/undo", json={"base": 1}).json()["current"], 0)
         self.assertEqual(c.get(url+"/image").content, before)
+
+    def test_atelier_design_suggestions_and_act_routes(self):
+        c = self.client
+        opts = c.get("/v1/options").json()
+        self.assertIn("atelier", opts)
+        self.assertGreaterEqual(len(opts["atelier"]["presets"]), 8)
+
+        d1 = c.post("/v1/atelier/design", json={"text": "像旧书页里安静的铅笔肖像，换用古典暖米纸"}).json()
+        self.assertEqual(d1["status"], "proposal")
+        self.assertEqual(d1["medium"], "pencil")
+        self.assertEqual(d1["design"]["paper_tint"], "warm")
+
+        sug_c = c.post("/v1/suggestions", json={"mode": "create", "design_id": d1["design_id"]}).json()
+        self.assertGreaterEqual(len(sug_c["items"]), 4)
+
+        w_url = "/v1/atelier/works/" + self.name
+        info0 = c.get(w_url).json()
+        self.assertEqual(info0["current"], 0)
+
+        sug_e = c.post("/v1/suggestions", json={"mode": "edit", "artwork": self.name}).json()
+        self.assertGreaterEqual(len(sug_e["items"]), 2)
+
+        act = c.post(w_url + "/act", json={"base": 0, "text": "背景安静一点，弱化底纹"}).json()
+        self.assertEqual(act["status"], "preview")
+        cand_id = act["candidate"]["id"]
+        cand_png = c.get(w_url + "/layer", params={"kind": "candidate", "candidate": cand_id}).content
+        self.assertTrue(cand_png.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertEqual(c.post(self.work + "/confirm", json={"candidate": cand_id}).json()["current"], 1)
+        self.assertEqual(c.post(self.work + "/undo", json={"base": 1}).json()["current"], 0)

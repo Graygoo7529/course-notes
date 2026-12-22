@@ -1,91 +1,230 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="paper">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>纸上 · 实时人像画室</title>
+  <title>纸上 · 人像画室</title>
   <link rel="stylesheet" href="studio.css">
 </head>
 <body>
-<main>
-  <header class="row">
-    <div class="brand">
-      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
-        <rect width="40" height="40" rx="11" fill="#ce502f"/>
-        <path d="M10 18C14 12 30 4 27 12S7 31 11 31C14 31 28 16 30 19S19 30 21 31L30 28" fill="none" stroke="white" stroke-linecap="round" stroke-width="2.6"/>
+<div class="ambient" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="seal" aria-hidden="true">
+      <svg viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="10" fill="currentColor"/>
+        <path d="M9 17C13 11 27 5 24 12S8 28 11 28C14 28 25 15 27 18S18 27 20 28L27 25"
+              stroke="#fff" stroke-width="2.3" stroke-linecap="round"/>
       </svg>
-      <div><h1>纸上 <span>人像画室</span></h1><div class="caps">PORTRAIT CAMERA　/　06</div></div>
-    </div>
-    <div class="privacy"><i></i>本机处理 · 不上传</div>
-  </header>
-
-  <div class="layout">
-    <section aria-label="取景与定格">
-      <div class="stage">
-        <video id="video" muted playsinline hidden></video>
-        <canvas id="screen" width="384" height="480" aria-label="风格化取景画面"></canvas>
-        <div class="hud">
-          <span id="state" role="status">示例</span>
-          <button id="compare" aria-pressed="false">对比原图</button>
-        </div>
-        <div class="caption"><span id="look"></span><span id="fps"></span></div>
-      </div>
-      <div class="tools">
-        <button id="camera" class="primary">
-          <svg viewBox="0 0 24 24"><path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span>打开相机</span>
-        </button>
-        <button id="capture">留一版</button>
-        <button id="upload">选照片</button>
-        <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
-      </div>
-      <p role="alert" id="notice" hidden></p>
-    </section>
-
-    <aside>
-      <section class="card recipes">
-        <div class="row"><h2>选画法</h2><button class="text" id="undo" disabled>↶ 撤销调节</button></div>
-        <div class="styles" id="styles"></div>
-        <div class="row">
-          <label for="power">画风强度</label><output id="amount" for="power"></output>
-        </div>
-        <input id="power" type="range" min="0" max="100" step="1" value="88">
-      </section>
-      <section class="card chat">
-        <div class="row"><h2>和画室说</h2><span class="tag">本地短指令</span></div>
-        <div id="messages" role="log" aria-label="对话"></div>
-        <nav id="chips" aria-label="推荐指令"></nav>
-        <form id="chat">
-          <input id="prompt" aria-label="绘画指令" maxlength="80" placeholder="试试「换成彩漫，颜色更浓」" autocomplete="off">
-          <button class="primary" type="submit" aria-label="发送">
-            <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
-          </button>
-        </form>
-      </section>
-    </aside>
+    </span>
+    <span class="brand-title">纸上</span>
   </div>
-  <section class="card prints">
-    <div class="row">
-      <h2>定格作品 <span id="counter">0 / 8</span></h2>
-      <div class="row"><button id="sample" class="text">回到示例</button><button id="download">保存 PNG</button></div>
+
+  <nav class="view-switch" aria-label="工作区切换">
+    <button type="button" id="tab-create" class="seg active" aria-selected="true">
+      <svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.6"/></svg>
+      <span>取景创作</span>
+    </button>
+    <button type="button" id="tab-edit" class="seg" aria-selected="false">
+      <svg viewBox="0 0 24 24"><path d="m12 3 1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4L12 3Z"/><path d="M18 16l.9 2.1L21 19l-2.1.9L18 22l-.9-2.1L15 19l2.1-.9L18 16Z"/></svg>
+      <span>作品画室</span>
+    </button>
+  </nav>
+
+  <div class="top-actions">
+    <button type="button" id="btn-works" class="icon-btn" title="作品集" aria-label="打开作品集">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h10M7 13h6"/></svg>
+      <span id="works-count" class="count-pill" hidden>0</span>
+    </button>
+    <button type="button" id="btn-theme" class="icon-btn" title="切换主题" aria-label="切换画室主题">
+      <svg id="icon-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+    </button>
+    <div class="popover-anchor">
+      <button type="button" id="btn-models" class="icon-btn" title="模型选择" aria-label="模型选择" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </button>
+      <div id="model-popover" class="popover" hidden>
+        <div class="popover-title">语言与风格模型</div>
+        <label class="field">
+          <span>设计模型</span>
+          <select id="select-adviser"></select>
+        </label>
+        <label class="field">
+          <span>意图核对</span>
+          <select id="select-decision"></select>
+        </label>
+      </div>
     </div>
-    <div id="strip" aria-label="本页作品"></div>
-    <div id="handoff" class="row" hidden>
-      <p>本地模型起稿用未加画风的定格帧，包含人像。仅手动保存，不上传。</p>
-      <button id="frame" class="text">保存定格原帧 PNG</button>
+  </div>
+</header>
+
+<main class="shell">
+  <!-- 视图一：取景创作 -->
+  <section id="view-create" class="workspace" aria-label="取景创作">
+    <div class="stage-col">
+      <div id="create-mat" class="stage-mat" data-busy="false">
+        <div class="canvas-frame">
+          <video id="video" muted playsinline hidden></video>
+          <canvas id="preview-canvas" width="384" height="480" aria-label="实时风格预览画布"></canvas>
+          <img id="draft-overlay" class="draft-overlay" alt="起稿过渡画面" hidden>
+
+          <div class="stage-top">
+            <span id="create-badge" class="glass-pill">待选人像</span>
+            <div class="stage-tools">
+              <button type="button" id="btn-sample" class="glass-btn" hidden title="载入示例人像">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-4 12.5-4 14 0"/></svg>
+                <span>示例</span>
+              </button>
+              <button type="button" id="btn-upload" class="glass-btn" title="选择或拖入照片">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+                <span>选图</span>
+              </button>
+              <button type="button" id="btn-camera" class="glass-btn" title="开启或关闭相机">
+                <svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                <span id="camera-label">相机</span>
+              </button>
+              <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" hidden>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="style-strip" class="filmstrip" role="toolbar" aria-label="画风实时快切"></div>
+
+      <div class="primary-row">
+        <button type="button" id="btn-paint" class="stamp-btn">
+          <span class="shutter-dot"></span>
+          <span id="paint-label">定格成画</span>
+        </button>
+      </div>
     </div>
-    <div class="row">
-      <p id="hint">定格后可继续改画法。只保留最近 8 版，关闭页面即清空。</p>
-      <button class="text" id="clear" hidden>清空作品</button>
-    </div>
+
+    <aside class="console-col">
+      <div id="design-card" class="recipe-card">
+        <div class="recipe-head">
+          <span id="design-dots" class="dual-dots"><i></i><i></i></span>
+          <h2 id="design-title">清雅画师素描</h2>
+          <span id="audit-flag" class="audit-dot" hidden title="核对提示：建议留意画风细节"></span>
+        </div>
+        <p id="design-summary" class="recipe-summary">纸面通透留白，铅笔排线克制细腻，忠实保留人物神态</p>
+        <div id="design-badges" class="badge-row"></div>
+      </div>
+
+      <div class="inspire-box">
+        <div class="inspire-head">
+          <span>灵感气泡</span>
+          <button type="button" id="btn-refresh-create" class="ghost-icon" title="换一组灵感" aria-label="换一组灵感">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+        </div>
+        <div id="create-bubbles" class="bubble-cloud"></div>
+      </div>
+
+      <form id="create-form" class="input-dock">
+        <input id="create-input" type="text" maxlength="240" autocomplete="off"
+               placeholder="说说想要的画面意境、素描纸感或色调…">
+        <button type="submit" class="send-btn" aria-label="设计画风">
+          <svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        </button>
+      </form>
+    </aside>
   </section>
-  <footer>
-    <p>全图实时预览 · Canvas 算法，非扩散推理。取景居中裁成 4:5，摄像头画面左右镜像。</p>
-    <p>仅点击「打开相机」时请求视频权限。定格、切换来源或离开页面会关闭摄像头。</p>
-  </footer>
+
+  <!-- 视图二：作品画室 -->
+  <section id="view-edit" class="workspace" aria-label="作品画室" hidden>
+    <div class="stage-col">
+      <div id="edit-mat" class="stage-mat" data-busy="false">
+        <div id="compare-viewport" class="canvas-frame compare-frame" style="--split: 50%">
+          <img id="art-after" class="art-layer" alt="修改后画稿">
+          <img id="art-before" class="art-layer art-clipped" alt="当前画稿" hidden>
+
+          <div id="split-line" class="split-line" hidden>
+            <span class="split-knob" aria-hidden="true">⇄</span>
+          </div>
+
+          <div class="stage-top">
+            <span id="edit-version-pill" class="glass-pill">V0</span>
+            <div class="stage-tools">
+              <button type="button" id="btn-hold-orig" class="glass-icon" title="按住对比原照" aria-label="按住对比原照">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button type="button" id="btn-undo" class="glass-icon" title="撤销上一笔" aria-label="撤销上一笔" disabled>
+                <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+              </button>
+              <button type="button" id="btn-save" class="glass-icon" title="保存高清画作" aria-label="保存高清画作">
+                <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="compare-labels" class="compare-labels" hidden>
+            <span id="label-left">原稿</span>
+            <span id="label-right">试画</span>
+          </div>
+        </div>
+
+        <input id="split-range" class="split-range" type="range" min="0" max="100" value="50"
+               aria-label="左右滑动对比修改前后" hidden>
+      </div>
+
+      <div id="sibling-strip" class="sibling-strip" aria-label="同一人物不同风格画卷" hidden></div>
+    </div>
+
+    <aside class="console-col">
+      <div class="work-header">
+        <div class="recipe-head">
+          <span id="work-dots" class="dual-dots"><i></i><i></i></span>
+          <h2 id="work-title">尚无作品</h2>
+        </div>
+        <div id="work-meta-pills" class="badge-row"></div>
+      </div>
+
+      <div id="edit-feed" class="edit-feed" role="log" aria-live="polite"></div>
+
+      <div id="decision-bar" class="decision-bar" hidden>
+        <p id="decision-text">滑动画面对比细节，决定是否留下这一笔</p>
+        <div class="decision-actions">
+          <button type="button" id="btn-cancel-edit" class="btn-subtle">放弃</button>
+          <button type="button" id="btn-confirm-edit" class="btn-accept">留下这一笔</button>
+        </div>
+      </div>
+
+      <div class="inspire-box">
+        <div class="inspire-head">
+          <span>下一步灵感</span>
+          <button type="button" id="btn-refresh-edit" class="ghost-icon" title="换一组建议" aria-label="换一组建议">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+        </div>
+        <div id="edit-bubbles" class="bubble-cloud"></div>
+      </div>
+
+      <form id="edit-form" class="input-dock">
+        <input id="edit-input" type="text" maxlength="240" autocomplete="off"
+               placeholder="调整发丝形状、粗细、光泽、局部重绘或换一种画风…">
+        <button type="submit" class="send-btn" aria-label="执行修改">
+          <svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        </button>
+      </form>
+    </aside>
+  </section>
 </main>
-<script src="sample.js"></script>
-<script src="renderer.js"></script>
-<script src="studio.js"></script>
+
+<!-- 作品集侧边抽屉 -->
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="works-drawer" class="drawer" aria-label="本地作品集" hidden>
+  <div class="drawer-head">
+    <h2>作品集</h2>
+    <button type="button" id="btn-close-drawer" class="icon-btn" aria-label="关闭作品集">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div id="works-grid" class="works-grid"></div>
+</aside>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="studio.js"></script>
 </body>
 </html>

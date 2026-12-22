@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 import re
 from threading import Lock
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Body, FastAPI, Request
@@ -18,11 +18,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .adviser import MODELS as ADVISERS
 from .application import Workshop
+from .atelier import Atelier, _compose_custom_initial
 from .commands import compile_request
 from .decisions import MODELS as DECISIONS
 from .intent import fields, read_intent
 from .language import configured
 from .planning import Refusal
+from .suggestions import build_suggestions
 from .text_models import MODELS as ENCODERS, QWEN
 
 
@@ -41,6 +43,13 @@ class Design(Input):
     share_text: bool = False
 
 
+class AtelierDesignInput(Input):
+    text: str = Field(min_length=1, max_length=240)
+    previous: Token | None = None
+    adviser: str = "rules"
+    decision: str = "off"
+
+
 class Frame(Input):
     frame: Token
 
@@ -54,6 +63,10 @@ class Paint(Sketch):
     protect_structure: bool = False
 
 
+class AtelierCreateInput(Frame):
+    design_id: Token
+
+
 class Version(Input):
     base: int = Field(ge=0)
 
@@ -63,8 +76,23 @@ class Edit(Version):
     review_id: Token | None = None
 
 
+class AtelierActInput(Version):
+    text: str = Field(min_length=1, max_length=240)
+    adviser: str = "rules"
+
+
 class Candidate(Input):
     candidate: Token
+
+
+class SuggestionInput(Input):
+    mode: Literal["create", "edit"] = "create"
+    artwork: Token | None = None
+    design_id: Token | None = None
+    history: list[str] = Field(default_factory=list, max_length=12)
+    adviser: str = "rules"
+    turn: int = Field(default=0, ge=0, le=10000)
+    use_llm: bool = False
 
 
 def png(image: Image.Image) -> bytes:
@@ -83,6 +111,7 @@ def error(status: int, reason: str, message: str) -> JSONResponse:
 
 def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 8765, serve_web: bool = False) -> FastAPI:
     app = FastAPI(title="纸上 · 单人画室", version="1", docs_url=None, redoc_url=None)
+    atelier = Atelier(workshop, models=models)
     busy = Lock()
     # 只保留最近一次设计、定格和起稿。随机票据使同一照片重新定格后也不能复用旧请求。
     design_id = frame_id = sketch_id = None
@@ -92,8 +121,9 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
     @app.middleware("http")
     async def local(request: Request, call_next):
         headers = request.headers
-        host = f"127.0.0.1:{port}"
-        if headers.get("host") != host or headers.get("origin", "http://"+host) != "http://"+host:
+        allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        req_host = headers.get("host", "")
+        if req_host not in allowed_hosts or headers.get("origin", "http://" + req_host) != "http://" + req_host:
             return error(403, "local_only", "请从本机画室访问")
         if serve_web and request.method in ("GET", "HEAD") and request.url.path.startswith("/studio/"):
             return await call_next(request)
@@ -103,7 +133,7 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
             photo = request.url.path == "/v1/frames"
             length = headers.get("content-length", "")
             if (not re.fullmatch(r"\d{1,8}", length) or "transfer-encoding" in headers
-                    or int(length) > (12*1024*1024 if photo else 8192)):
+                    or int(length) > (12 * 1024 * 1024 if photo else 8192)):
                 return error(413, "body_size", "需要已知长度的单张照片或短指令")
             kind = headers.get("content-type", "").partition(";")[0]
             if kind not in (("image/jpeg", "image/png", "image/webp") if photo else ("application/json",)):
@@ -145,19 +175,88 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
         return error(503, "unavailable", "请检查本地模型、可选依赖或所选服务。未自动重试。")
 
     def routes() -> dict:
-        qwen = models is not None and all((models/m.split("/")[-1]/"model.safetensors").is_file()
+        qwen = models is not None and all((models / m.split("/")[-1] / "model.safetensors").is_file()
                                           for m in (QWEN, ENCODERS["bge"][0]))
         return {
-            "advisers": {"rules": {"model": "本地规则", "available": True},
-                         "qwen": {"model": "Qwen3-0.6B + BGE", "available": qwen},
-                         **{k: {"model": m, "available": configured(k)} for k, m in ADVISERS.items()}},
-            "decisions": {"off": {"model": "仅本地校验", "available": True},
-                          **{k: {"model": m, "available": configured(k)} for k, m in DECISIONS.items()}},
+            "advisers": {
+                "rules": {"model": "本地规则", "available": True},
+                "qwen": {"model": "Qwen3-0.6B + BGE", "available": qwen},
+                **{k: {"model": m, "available": configured(k)} for k, m in ADVISERS.items()},
+            },
+            "decisions": {
+                "off": {"model": "关闭", "available": True},
+                **{k: {"model": m, "available": configured(k)} for k, m in DECISIONS.items()},
+            },
         }
 
     @app.get("/v1/options")
     def options():
-        return {**routes(), "styles": workshop.styles()}
+        return {**routes(), "styles": workshop.styles(), "atelier": atelier.catalog_options()}
+
+    @app.get("/v1/sample")
+    def sample_portrait():
+        sample = atelier.sample_portrait_path()
+        if sample is None:
+            raise FileNotFoundError("未找到本机示例人像")
+        return Response(sample.read_bytes(), media_type="image/png")
+
+    @app.post("/v1/atelier/design")
+    def atelier_design(data: AtelierDesignInput):
+        choices = routes()
+        if data.adviser not in choices["advisers"] or data.decision not in choices["decisions"]:
+            raise ValueError("未知的模型选项")
+        return atelier.design(
+            data.text, previous_id=data.previous,
+            adviser=data.adviser, decision=data.decision,
+        )
+
+    @app.post("/v1/atelier/draft")
+    def atelier_draft(data: AtelierCreateInput):
+        if data.frame != frame_id:
+            raise Refusal("stale_frame", "请先定格人像")
+        spec = atelier.get_design(data.design_id)
+        if spec is None:
+            raise Refusal("stale_design", "请先选定画风")
+        with workshop._lock:
+            prepared = workshop._current(frame)
+            draft_img = _compose_custom_initial(prepared.photo, prepared.draft, prepared.labels, spec)
+        return {"draft": inline(draft_img), "title": spec.title}
+
+    @app.post("/v1/atelier/create")
+    def atelier_create(data: AtelierCreateInput):
+        if data.frame != frame_id:
+            raise Refusal("stale_frame", "请先定格人像")
+        return atelier.create_from_prepared(frame, data.design_id)
+
+    @app.post("/v1/suggestions")
+    def suggestions(data: SuggestionInput):
+        return build_suggestions(
+            atelier,
+            mode=data.mode,
+            artwork=data.artwork,
+            design_id=data.design_id,
+            history=data.history,
+            adviser=data.adviser,
+            turn=data.turn,
+            use_llm=data.use_llm,
+        )
+
+    @app.get("/v1/atelier/works")
+    def atelier_works():
+        return {"works": atelier.list_works()}
+
+    @app.get("/v1/atelier/works/{name}")
+    def atelier_inspect(name: Token):
+        return atelier.inspect_work(name)
+
+    @app.get("/v1/atelier/works/{name}/layer")
+    def atelier_layer(name: Token, kind: Literal["current", "candidate", "aligned"] = "current",
+                      candidate: Token | None = None):
+        return Response(png(atelier.layer_image(name, kind=kind, candidate=candidate)), media_type="image/png")
+
+    @app.post("/v1/atelier/works/{name}/act")
+    def atelier_act(name: Token, data: AtelierActInput):
+        return atelier.act(name, data.base, data.text, adviser=data.adviser)
 
     @app.post("/v1/designs")
     def design(data: Design):
@@ -172,7 +271,6 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
         if previous is not None or data.adviser == "rules":
             result = workshop.propose(data.text, previous=previous)
         else:
-            # 明确要求与可识别冲突本地解决，不让核对服务变成隐形的第二笔调用。
             try:
                 _, _, mood = read_intent(data.text, False)
             except ValueError as exc:
@@ -238,7 +336,7 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
     @app.get("/v1/works")
     def works():
         return {"works": sorted(d.name for d in workshop.root.glob("*") if re.fullmatch("[0-9a-f]{32}", d.name)
-                                and d.resolve() == d and (d/"project.json").is_file())}
+                                and d.resolve() == d and (d / "project.json").is_file())}
 
     @app.get("/v1/works/{name}")
     def inspect(name: Token):
@@ -280,24 +378,22 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
 
     @app.post("/v1/works/{name}/confirm")
     def confirm(name: Token, data: Candidate):
-        return workshop.confirm(name, data.candidate)
+        return atelier.confirm_any(name, data.candidate)
 
     @app.post("/v1/works/{name}/cancel")
     def cancel(name: Token, data: Candidate):
-        workshop.cancel(name, data.candidate)
-        return {"cancelled": True}
+        return atelier.cancel_any(name, data.candidate)
 
     @app.post("/v1/works/{name}/undo")
     def undo(name: Token, data: Version):
         nonlocal paper_ticket
-        if workshop.inspect(name)["pending_id"]:
-            raise Refusal("pending", "请先确认或取消已有预览")
         paper_ticket = None
-        return {"current": workshop.undo(name, data.base)}
+        return atelier.undo_any(name, data.base)
 
     if serve_web:
         # 只挂载前端资源，绝不把含有 outputs、权重和本地配置的项目根目录挂到站点。
-        web = Path("web").resolve(strict=True)
+        web_candidate = Path("web") if Path("web").is_dir() else Path(__file__).resolve().parents[2] / "web"
+        web = web_candidate.resolve(strict=True)
         if web == workshop.root or workshop.root.is_relative_to(web):
             raise ValueError("作品目录不能放入静态站点")
         app.mount("/studio", StaticFiles(directory=web, html=True))
@@ -313,7 +409,7 @@ if __name__ == "__main__":
     cli.add_argument("--parser", type=Path, default=Path("../04_unet_face_cartoon/models/unet/model.pth"))
     cli.add_argument("--models", type=Path, default=Path("checkpoints"))
     cli.add_argument("--port", type=int, default=8765)
-    cli.add_argument("--web", action="store_true", help="同源挂载 ./web 到 /studio/；旧相机页面仍是 Canvas 演示")
+    cli.add_argument("--web", action="store_true", help="同源挂载 ./web 到 /studio/")
     args = cli.parse_args()
     workshop = Workshop(args.root, baseline=args.baseline, parser=args.parser)
     uvicorn.run(create_app(workshop, models=args.models, port=args.port, serve_web=args.web),

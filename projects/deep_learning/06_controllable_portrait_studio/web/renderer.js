@@ -1,107 +1,182 @@
-// The same 4:5 RGB frame feeds the preview, thumbnails, and saved stills.
-// This is a fast image-space renderer, not the learned SD/LoRA pipeline.
-const styles = {
-  pencil: {name: "铅笔排线", power: 92},
-  ink:    {name: "黑白木刻", power: 100},
-  comic:  {name: "撞色漫画", power: 96},
-  wash:   {name: "透明水彩", power: 90},
-};
+// 参数化 30fps 实时取景渲染器：支持四档素描笔性与纸张色温、自定义双色水彩与漫画底纹
 
-function makeRenderer(width, height) {
-  const n = width * height, stride = width + 1;
-  const lum = new Float32Array(n), integral = new Float64Array(stride * (height + 1));
-  const tooth = new Float32Array(n), dot = new Float32Array(n), pigment = new Float32Array(n);
+export function makeRenderer(width, height) {
+  const n = width * height;
+  const stride = width + 1;
+  const lum = new Float32Array(n);
+  const integral = new Float64Array(stride * (height + 1));
+  const tooth = new Float32Array(n);
+  const dot = new Float32Array(n);
+  const stripe = new Uint8Array(n);
+  const ray = new Uint8Array(n);
+  const pigment = new Float32Array(n);
+  const fiber = new Uint8Array(n);
+  const vignette = new Float32Array(n);
   const output = new ImageData(width, height);
-  const clip = value => Math.max(0, Math.min(1, value));
-  // Keep paper grain and screen dots stationary between frames. Random noise
-  // sampled per frame would flicker even on a completely still portrait.
+  const clip = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+  // 固定画布随机纹理相位，保证静止人像或摄像头微动时纸纹与网点零闪烁
   let seed = 2026;
   for (let y = 0, i = 0; y < height; y++) {
     for (let x = 0; x < width; x++, i++) {
-      seed = Math.imul(1664525, seed) + 1013904223 | 0;
+      seed = (Math.imul(1664525, seed) + 1013904223) | 0;
       tooth[i] = seed / 2147483648;
       dot[i] = ((x + 3 * (Math.floor(y / 6) % 2)) % 6 - 2.5) ** 2 + (y % 6 - 2.5) ** 2;
-      pigment[i] = 0.46*Math.sin(19*x/width + 2*Math.sin(11*y/height))
-        + 0.32*Math.sin(29*y/height + 3*Math.cos(24*x/width)) + 0.22*Math.sin(77*(x+y)/width);
+      stripe[i] = (y + x * 0.75) % 18 < 8 ? 1 : 0;
+      const angle = Math.atan2(y - 0.48 * height, x - 0.5 * width);
+      ray[i] = Math.cos(16 * angle) > -0.15 ? 1 : 0;
+      const wave = 0.46 * Math.sin(19 * x / width + 2 * Math.sin(11 * y / height))
+        + 0.32 * Math.sin(29 * y / height + 3 * Math.cos(24 * x / width))
+        + 0.22 * Math.sin(77 * (x + y) / width);
+      pigment[i] = wave;
+      fiber[i] = Math.sin(x * 0.42 + wave * 1.8) + tooth[i] * 0.55 > 0.92 ? 1 : 0;
+      const dx = x / width - 0.5;
+      const dy = (y / height - 0.46) * (height / width);
+      vignette[i] = Math.hypot(dx, dy);
     }
   }
+
   function mean(x, y, r) {
-    const l = Math.max(0, x-r), t = Math.max(0, y-r);
-    const b = Math.min(height, y+r+1), right = Math.min(width, x+r+1);
-    return (integral[b*stride+right] - integral[b*stride+l] - integral[t*stride+right] + integral[t*stride+l])
-      / ((b-t)*(right-l));
+    const l = Math.max(0, x - r);
+    const t = Math.max(0, y - r);
+    const b = Math.min(height, y + r + 1);
+    const right = Math.min(width, x + r + 1);
+    return (
+      integral[b * stride + right] -
+      integral[b * stride + l] -
+      integral[t * stride + right] +
+      integral[t * stride + l]
+    ) / ((b - t) * (right - l));
   }
-  return function render(input, {style, power, dense}) {
-    if (power === 0) return input;
-    const src = input.data, dst = output.data, mix = power / 100;
+
+  return function render(input, params) {
+    if (!params || params.medium === "original") return input;
+    const src = input.data;
+    const dst = output.data;
+
     for (let y = 0, i = 0; y < height; y++) {
       let sum = 0;
       for (let x = 0; x < width; x++, i++) {
-        const p = i*4;
-        lum[i] = (src[p]*0.299 + src[p+1]*0.587 + src[p+2]*0.114) / 255;
+        const p = i * 4;
+        lum[i] = (src[p] * 0.299 + src[p + 1] * 0.587 + src[p + 2] * 0.114) / 255;
         sum += lum[i];
-        integral[(y+1)*stride+x+1] = sum + integral[y*stride+x+1];
+        integral[(y + 1) * stride + x + 1] = sum + integral[y * stride + x + 1];
       }
     }
+
+    const med = params.medium || "pencil";
+    const baseStyle = params.base_style || "sketch_artist";
+    const p1 = params.primary_rgb || [36, 98, 138];
+    const p2 = params.accent_rgb || [236, 152, 98];
+    const paperRgb = params.paper_rgb || [255, 255, 255];
+    const strong = params.contrast === "strong" || baseStyle === "pencil" || baseStyle === "bold";
+    const soft = params.contrast === "soft" || baseStyle === "soft";
+    const muted = params.chroma === "muted";
+    const openPaper = params.paper === "open";
+    const texture = params.texture || "hatch";
+    const spacing = params.detail === "sharp" ? 6 : 8;
+
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
-        const p = i*4, v = lum[i], local = mean(x,y,2), broad = mean(x,y,9);
-        const edge = Math.max(0, broad-local, (local-v)*1.65);
-        const line = clip((edge-0.022)*10);
-        const grain = tooth[i], spacing = dense ? 4 : 8;
-        const hatch = (x + y*2 + Math.floor(y/13)) % spacing < 1.55;
-        const cross = (x*2 - y + height) % (spacing+1) < 1.5;
+        const p = i * 4;
+        const v = lum[i];
+        const local = mean(x, y, 2);
+        const broad = mean(x, y, 9);
+        const edge = Math.max(0, broad - local, (local - v) * (soft ? 1.25 : 1.72));
+        const line = clip((edge - (baseStyle === "sketch_line" ? 0.016 : 0.022)) * (strong ? 11.5 : 9.2));
+        const grain = tooth[i];
+        const hatch = (x + y * 2 + Math.floor(y / 13)) % spacing < 1.55;
+        const cross = (x * 2 - y + height) % (spacing + 1) < 1.48;
+
         let r, g, b;
-        if (style === "pencil") {
-          const shade = clip((0.82 - local)*1.55);
-          const ink = clip(0.46*shade + 0.72*line + 0.20*clip(1-v/(broad+0.001))
-            + (hatch ? 0.48*shade : 0) + (cross ? 0.48*clip(2*shade-0.9) : 0)
-            + grain*(0.025 + shade*0.12));
-          r = 253 - ink*233;
-          g = 249 - ink*224;
-          b = 236 - ink*200;
-        } else if (style === "ink") {
-          const tone = local - 1.4*edge;
-          const dark = tone < 0.34 || (tone < 0.54 && hatch) || line > 0.55;
-          r = dark ? 22 : 255;
-          g = dark ? 29 : 248;
-          b = dark ? 38 : 222;
-        } else if (style === "comic") {
-          const cool = src[p+2] > src[p]+12;
-          const tone = local - edge*0.9;
-          if (line > 0.6 || tone < 0.19 || (tone < 0.45 && dot[i] < 1.7)) {
-            r = 21; g = 26; b = 54;
-          } else if (cool) {
-            r = 10; g = tone < 0.48 ? 100 : 189; b = tone < 0.48 ? 157 : 201;
-          } else if (tone < 0.39) {
-            r = 202; g = 48; b = 65;
-          } else if (tone < 0.57) {
-            r = 255; g = 103; b = 60;
-          } else if (tone < 0.75) {
-            r = 255; g = 199; b = 89;
+        if (med === "pencil") {
+          let ink;
+          if (baseStyle === "sketch_line") {
+            const dark = clip((0.52 - local) * 1.45);
+            ink = clip(0.86 * line + (hatch ? 0.36 * dark : 0) + 0.16 * dark);
+          } else if (baseStyle === "soft") {
+            const shade = clip((0.80 - (0.65 * local + 0.35 * broad)) * 1.32);
+            ink = clip(0.52 * shade + 0.48 * line + (hatch ? 0.24 * shade : 0) + grain * 0.04 * shade);
+          } else if (baseStyle === "pencil" || texture === "grain") {
+            const shade = clip((0.84 - local) * (strong ? 1.72 : 1.52));
+            const charcoal = Math.abs(grain) * (0.14 + 0.24 * shade);
+            ink = clip(0.58 * shade + 0.78 * line + (hatch ? 0.34 * shade : 0) + (cross ? 0.38 * clip(2 * shade - 0.82) : 0) + charcoal);
           } else {
-            r = 255; g = 240; b = 192;
+            // 清雅画师素描：保留高光区通透纸白，暗部细腻排线
+            const shade = clip((0.76 - local) * 1.48);
+            ink = clip(0.38 * shade + 0.76 * line + 0.18 * clip(1 - v / (broad + 0.002))
+              + (hatch ? 0.44 * shade : 0) + (cross ? 0.36 * clip(2 * shade - 0.95) : 0)
+              + grain * 0.05 * shade);
           }
-          if (dot[i] < 1 && tone < 0.70) {
-            r *= 0.78; g *= 0.7; b *= 0.83;
+          const bright = 1 - ink * (soft ? 0.82 : 0.91);
+          r = paperRgb[0] * bright;
+          g = paperRgb[1] * bright;
+          b = paperRgb[2] * bright;
+        } else if (med === "comic") {
+          const tone = local - edge * 0.92;
+          const patternHit = texture === "rays" ? ray[i] === 1 : (texture === "stripes" ? stripe[i] === 1 : dot[i] < 1.85);
+          const isBorderOpen = openPaper && vignette[i] > 0.42 && tone > 0.56;
+          if (line > 0.58 || tone < (strong ? 0.22 : 0.18)) {
+            r = p1[0] * 0.24 + 14;
+            g = p1[1] * 0.24 + 16;
+            b = p1[2] * 0.28 + 26;
+          } else if (isBorderOpen) {
+            r = 252; g = 250; b = 245;
+          } else if (tone < 0.45) {
+            const k = patternHit ? 0.82 : 1.0;
+            r = p1[0] * k; g = p1[1] * k; b = p1[2] * k;
+          } else if (tone < 0.68) {
+            const mixC = patternHit ? 0.68 : 0.35;
+            r = p2[0] * (1 - mixC * 0.25) + p1[0] * (mixC * 0.25);
+            g = p2[1] * (1 - mixC * 0.25) + p1[1] * (mixC * 0.25);
+            b = p2[2] * (1 - mixC * 0.25) + p1[2] * (mixC * 0.25);
+          } else {
+            r = 255 * 0.72 + p2[0] * 0.28;
+            g = 252 * 0.72 + p2[1] * 0.28;
+            b = 244 * 0.72 + p2[2] * 0.28;
+          }
+          if (muted) {
+            const gr = r * 0.3 + g * 0.59 + b * 0.11;
+            r = gr + (r - gr) * 0.68;
+            g = gr + (g - gr) * 0.68;
+            b = gr + (b - gr) * 0.68;
           }
         } else {
-          const body = clip(0.68*local + 0.32*broad + 0.10 + grain*0.036 + pigment[i]*0.066);
-          const wash = Math.round(body*10)*0.055 + body*0.45;
-          const shade = clip((0.46-wash)*2.25);
-          const cold = clip((src[p+2]-src[p]+14)/88);
-          const stain = 1 - 0.52*line;
-          const paper = clip((wash - 0.57)*2.4 + cold*0.22 + pigment[i]*0.42);
-          r = 255*paper + (1-paper)*(255 - (1-wash)*(85 + 290*cold) - shade*134)*stain;
-          g = 252*paper + (1-paper)*(255 - (1-wash)*(250 - 114*cold) + shade*16)*stain;
-          b = 240*paper + (1-paper)*(249 - (1-wash)*(240 - 163*cold) + shade*71)*stain;
+          // 透明水彩与层次水彩：主辅双色颜料场 + 纸纹留白 / 干笔飞白
+          const body = clip(0.66 * local + 0.34 * broad + 0.08 + grain * 0.03 + pigment[i] * 0.07);
+          const blend = clip(x / width * 0.65 + 0.18 + pigment[i] * 0.28);
+          const cR = p1[0] * (1 - blend) + p2[0] * blend;
+          const cG = p1[1] * (1 - blend) + p2[1] * blend;
+          const cB = p1[2] * (1 - blend) + p2[2] * blend;
+          let wash = clip((0.92 - body) * (baseStyle === "wash" ? 1.48 : 1.24));
+          if (openPaper) {
+            wash *= clip((0.56 - vignette[i]) * 3.8);
+          }
+          if (texture === "dry" && fiber[i] === 1 && wash < 0.62) {
+            wash *= 0.18;
+          }
+          const lineStain = 1 - 0.38 * line;
+          r = (253 * (1 - wash) + cR * wash) * lineStain;
+          g = (251 * (1 - wash) + cG * wash) * lineStain;
+          b = (245 * (1 - wash) + cB * wash) * lineStain;
+          if (muted) {
+            const gr = r * 0.3 + g * 0.59 + b * 0.11;
+            r = gr + (r - gr) * 0.66;
+            g = gr + (g - gr) * 0.66;
+            b = gr + (b - gr) * 0.66;
+          }
         }
-        dst[p]   = src[p]   + (r-src[p])*mix;
-        dst[p+1] = src[p+1] + (g-src[p+1])*mix;
-        dst[p+2] = src[p+2] + (b-src[p+2])*mix;
-        dst[p+3] = 255;
+
+        dst[p] = clip(r / 255) * 255;
+        dst[p + 1] = clip(g / 255) * 255;
+        dst[p + 2] = clip(b / 255) * 255;
+        dst[p + 3] = 255;
       }
     }
     return output;
   };
+}
+
+if (typeof window !== "undefined") {
+  window.makeRenderer = makeRenderer;
 }

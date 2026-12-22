@@ -98,6 +98,6 @@
   <path class="a" d="M571 821h46"/>
   <rect x="621" y="786" width="290" height="69" class="rep"/><text x="766" y="832">发束材质层</text>
   <path class="a" d="M911 821h67"/>
-  <text x="1143" y="831">局部反光强度</text><text x="1447" y="831">轮廓、笔层</text>
+  <text x="1143" y="831">高光或局部罩染</text><text x="1447" y="831">轮廓、笔层</text>
   </g>
 </svg>

@@ -419,6 +419,32 @@ def appearance(exps: Path, figures: Path, person: str) -> None:
          row_labels=["素描", "水彩", "漫画"])
 
 
+def glaze(exps: Path, figures: Path, person: str) -> None:
+    folder = exps / "glaze-29"
+    checks = json.loads((folder / "checks.json").read_bytes())
+    width = next(r for r in checks["widths"] if r["frame"] == person and r["style"] == "pencil")
+    original = read(exps / f"finish-1/{person}/pencil/original.png", width["original"])
+    painted, thin, clear, direct = [read(folder / f"{key}.png", width[key]["pixels"])
+                                    for key in ("glaze", "thin", "clear", "direct")]
+    diff = ImageChops.difference(painted, thin)
+    if clear.tobytes() != direct.tobytes() or not diff.getbbox() or ImageChops.subtract(painted, thin).getbbox():
+        raise ValueError("图 18 的缩线方向或移除罩染对照不符")
+    panels = []
+    box = (84, 52, 180, 108)
+    for im in (original, painted, thin, clear, diff.point(lambda x: min(255, 7*x))):
+        panel = Image.new("RGB", (384, 712), "white")
+        panel.paste(im)
+        panel.paste(im.crop(box).resize((384, 224), Image.Resampling.NEAREST), (0, 488))
+        ImageDraw.Draw(panel).rectangle((84, 52, 179, 107), outline=COLORS[1], width=2)
+        panels.append(panel)
+    grid(figures / "18-glaze.png", ["素描 · 160 笔", "仅发区罩染", "笔宽 ×0.65", "移除罩染", "改宽差 ×7"], [panels])
+
+    edge = next(r for r in checks["edges"] if r["frame"] == person and r["case"] == "wave-1024")
+    crops = [read(folder / f"{key}.png", edge[key]).crop((0, 0, 384, 198))
+             for key in ("base", "standard", "tapered")]
+    grid(figures / "23-taper.png", ["侧发素描", "常规罩染", "内缘收色"], [crops])
+
+
 def decomposition(outputs: Path, target: Path) -> None:
     # evaluate_tone 的每格为 64×64 原块的三倍最近邻图，间隔两原像素。
     root = outputs / "e3-tone-final/val-42"
@@ -440,19 +466,20 @@ def studio(exps: Path, figures: Path, demo: Path) -> None:
         for stage in ("normal", "gentle", "narrow", "fused"):
             images.append(read(eyes / person / f"{seed}-{stage}.png", stats[person, seed][stage]["sha256"]))
         strips.append([image.crop((32, 155, 352, 327)) for image in images])
-    grid(figures / "20-eyes.png", ["起稿", "普通 .60", "轻稿 .45", "窄窗", "宽带补细节"], strips)
+    grid(figures / "21-eyes.png", ["起稿", "普通 .60", "轻稿 .45", "窄窗", "宽带补细节"], strips)
     paper = exps / "26-paper-val/m-061-01"
     images = [read(exps / "23-val/m-061-01/poster/initial.png")]
     images.extend(read(paper / f"{key}.png") for key in ("base", "review", "v1", "v2"))
-    grid(figures / "21-paper.png", ["网点起稿", "成图 V0", "范围核对", "原范围试画", "含候选试画"], [images])
+    grid(figures / "22-paper.png", ["网点起稿", "成图 V0", "范围核对", "原范围试画", "含候选试画"], [images])
     person = "m-024-01"
     teaser(exps, figures / "01-teaser.png", person)
     media_study(exps, figures, person)
     proposals(exps, figures / "12-proposals.png")
     sidehair(exps, figures, person)
     appearance(exps, figures, person)
-    decomposition(exps.parent, figures / "18-tone.png")
-    work_trace(exps.parent, figures / "19-trace.png")
+    glaze(exps, figures, person)
+    decomposition(exps.parent, figures / "19-tone.png")
+    work_trace(exps.parent, figures / "20-trace.png")
     copyfile(exps / "26-rehearsal.html", demo / "refinement.html")
 
 

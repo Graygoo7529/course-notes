@@ -1,10 +1,11 @@
 # 07 · 深度学习应用期末交付
 
-本项目维护论文《面向连续编辑的人脸素描生成：从条件结构场到可重绘笔层》、制图、答辩与交付副本。算法仍在 [05](../05_final_face_sketch_synthesis/README.md) 和 [06](../06_controllable_portrait_studio/README.md) 开发。第 5 节的独立测试已完成：38 人、608 次尝试，578 张有效，30 次过滤。第 6–8 节分别呈现设计、笔层与失效分析，均不是新的独立测试。`local/paper-v3` 保留上版；作者复核、前端和真机待交接。
+本项目维护论文《面向连续编辑的人脸素描生成：从条件结构场到可重绘笔层》、制图、答辩与交付副本。算法仍在 [05](../05_final_face_sketch_synthesis/README.md) 和 [06](../06_controllable_portrait_studio/README.md) 开发。第 5 节的独立测试已完成：38 人、608 次尝试，578 张有效，30 次过滤。第 6–8 节分别呈现设计、笔层与失效分析。第五版将局部罩染纳入正文，使用的是验证集的 38 份素描（19 人）和 59 张侧发稿（15 人），不增加独立测试。旧版与试排稿另存，作者复核、前端和真机待交接。
 
 | 想做什么 | 入口 |
 |---|---|
 | 读论文 | [全文](report/报告.md) · [跨媒介计算图](report/architecture.svg) · [三项训练任务](report/fusion.svg) · [语言提案与读句](report/报告.md#61-语言提案与独立读句) · [图表与记录](#图表与记录) |
+| 看局部罩染 | [如何着色](report/报告.md#35-发束高光与局部罩染) · [移除颜色后保留线宽](report/报告.md#66-跨媒介响应与局部罩染) · [侧发边界](report/报告.md#83-选区边界穿过发束时) |
 | 查独立测试 | [冻结协议](guides/独立测试协议.md) · [执行记录与可用集](../05_final_face_sketch_synthesis/docs/09-冻结方案与独立测试.md) · [文件摘要](test-38.sha256) |
 | 复现算法 | [05 配对训练与生成](guides/05.md) · [06 可控绘画实验](guides/06.md) · [数据与预处理](guides/数据与预处理.md) |
 | 查资产 | [权重、外部来源与许可](guides/权重与许可.md) · [17 份登记自训权重](weights.sha256) |
@@ -25,14 +26,16 @@ uv run --locked python -m scripts.prepare code-only
 uv run --locked python local/code-only/verify.py
 
 # 有本地实验资产且有权处理相应人像时：另起包含测试图的排练副本
-uv run --locked python -m scripts.prepare paper-v4 --weights --portraits
-uv run --locked python local/paper-v4/verify.py
+uv run --locked python -m scripts.prepare paper-v5 --weights --portraits
+uv run --locked python local/paper-v5/verify.py
 ```
 
-名称必须是未使用的新目录名。已有 `paper-v4` 就换 `paper-v4-02`。脚本仅在 `local/` 下创建副本，制图时同步刷新 `report/figures/` 供源 Markdown 预览。两个位置都已忽略；克隆仓库能看到两幅 SVG 方法图，但不会得到人像、权重或生成结果。正式提交前不要用 `git add -f` 绕开规则。两个可选开关彼此独立：
+名称必须是未使用的新目录名。已有 `paper-v5` 就换 `paper-v5-02`。脚本仅在 `local/` 下创建副本，制图时同步刷新 `report/figures/` 供源 Markdown 预览。两个位置都已忽略；克隆仓库能看到两幅 SVG 方法图，但不会得到人像、权重或生成结果。正式提交前不要用 `git add -f` 绕开规则。两个可选开关彼此独立：
 
 - `--weights` 根据 `weights.sha256` 逐个复制并复核登记文件和加载所需的训练记录。只含自训资产，底座、解析器、感知模型等按说明从发布方获得。无自动下载。
 - `--portraits` **包含训练、验证和独立测试的可识别人像及派生图**。需要 `05/outputs/{repro-21,gan-ablation-18,test-38}`、训练预览及 `06/outputs/{m345-val,m345-edits,compose-val,e3-validation,e3-tone-final,experiments}` 的相关记录和离线页。仅从已有结果排图，不调用生成模型。缺记录时先用代码版，不得为补图重开测试。
+
+若已有六配方工程和两组 `side-final-*`，仅缺 `glaze-29`，先在 `06` 目录运行 `uv run --locked python scripts/check_glaze.py outputs/compose-val outputs/experiments outputs/experiments/glaze-29`。此命令只在临时副本上编辑，另存逐图记录和图例；不依赖试排目录，也不重新扩散。已有记录不要覆盖。
 
 导出以 Git 已登记的源文件列表和当前工作区内容为准。只取 `src/`、`scripts/`、`tests/` 中代码和指定实验资源，以及锁文件、项目配置和划分；不复制 `.env`、前端、整棵 `outputs/`、真实用户工程或原始数据。`06` 单独排除依赖 `web/` 的 `tests/test_api.py`，完整应用交接时再还原。两个 `requirements.txt` 分别从锁文件导出；该格式会将 CUDA 源作为全局额外索引，建议以 `uv sync --locked` 加相应 extras 安装。`SHA256SUMS` 记录本次导出的文件字节，不能代替冻结源码提交和分发审核。
 
@@ -48,11 +51,11 @@ local/<名称>/
 └─ demo/                      答辩稿、两个验证 HTML 回放、六组独立测试图
 ```
 
-制图后在工程目录用 Pandoc 3.14 导出。执行前确认存在本版的全部 21 幅图；不要把旧图版目录直接打包。两种审阅稿分别排版，均保留公式与表格，页码不互相引用。使用未占用的文件名：
+制图后在工程目录用 Pandoc 3.14 导出。执行前确认存在本版的全部 23 幅图；不要把旧图版目录直接打包。两种审阅稿分别排版，均保留公式与表格，页码不互相引用。使用未占用的文件名：
 
 ```powershell
-uv run --locked python -m scripts.paper 论文-跨媒介版.docx
-uv run --locked python -m scripts.paper 论文-跨媒介版.html
+uv run --locked python -m scripts.paper 论文-第五版.docx
+uv run --locked python -m scripts.paper 论文-第五版.html
 ```
 
 DOCX 是 A4 单栏、三线表和 Word 数学公式。HTML 用 `report/print.css`、浏览器原生 MathML，图片内嵌；用本机 Chromium 打开后打印为 PDF，A4、100% 比例、不勾选浏览器页眉页脚。HTML 同样含人像，**只保留在已忽略的 `local/` 内，不发布**。PDF 与 Word 均需作者补齐署名和复核说明后重新导出。
@@ -71,9 +74,10 @@ DOCX 是 A4 单栏、三线表和 Word 数学公式。HTML 用 `report/print.css
 | 图 12 | `E/25-openai-scored` 的设计、`25-decision-scored` 的独立读句、`25-art` 的 OpenAI 子集。仅导出 `25-language.json` 中的开发题、设计和核验字段及 12 格图例索引，不复制对话、解释或用量；不联网 |
 | 图 13、表 10 | `E/22-val`、`22-verified-val`、`24-replay-val` 与 `06/outputs/m345-edits/checks.json`。固定提示的冷暖对照与 4 人析因实验分开 |
 | 图 15、表 11–13 | `E/semantic-16-{dev,other}`、`review-18`、`{structure-bge,factor-bge}-19`、`real-flow-20`；图 15 统一裁左侧 `[0,150) × [45,445)`。`design-20` 只取逐题计分 |
-| 图 17、19，表 14 | `E/finish-1/cases.csv`，`06/outputs/{compose-val,m345-val}`。追加 20 笔按媒介分组，高光从已建层 V1 独立编辑；图 19 的 V3 同时恢复背景，不作纯改宽对照 |
-| 图 18、表 15–17 | `E/brush-19`、`s1-delta-eval`、`profile-final`、`06/outputs/{e3-validation,e3-tone-final}`。图版从 `val-42` 中三份无损网格按 `stroke_io.board` 还原原格 |
-| 图 20–21、表 18–19 | `E/26-band`、`23-val`、`25-wide-val`、`26-paper-val`、`26-paper-public`、`28-paper-prior.json`；仅作补充开发研究 |
+| 图 17、20，表 14 | `E/finish-1/cases.csv`，`06/outputs/{compose-val,m345-val}`。追加 20 笔按媒介分组，高光从已建层 V1 独立编辑；图 20 的 V3 同时恢复背景，不作纯改宽对照 |
+| 图 18、23 | [罩染复核脚本](../06_controllable_portrait_studio/scripts/check_glaze.py) → `E/glaze-29/checks.json`。`widths` 对同一 V1 比较移除罩染和直接缩线；`edges` 对 `side-final-{previous,other}` 的成图在叠笔前比较收色，保留过滤格。两图均为 `m-024-01`，不计入表 14 的 409 次预览 |
+| 图 19、表 15–17 | `E/brush-19`、`s1-delta-eval`、`profile-final`、`06/outputs/{e3-validation,e3-tone-final}`。图版从 `val-42` 中三份无损网格按 `stroke_io.board` 还原原格 |
+| 图 21–22、表 18–19 | `E/26-band`、`23-val`、`25-wide-val`、`26-paper-val`、`26-paper-public`、`28-paper-prior.json`；仅作补充开发研究 |
 
 ## 提交前清单
 

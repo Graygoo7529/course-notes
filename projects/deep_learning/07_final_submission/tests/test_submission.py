@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts import prepare
 from scripts.figures import selected_ids
-from scripts.verify import check_evidence, check_language, verify_files
+from scripts.verify import check_evidence, check_glaze, check_language, verify_files
 
 
 class SubmissionTests(unittest.TestCase):
@@ -32,6 +32,7 @@ class SubmissionTests(unittest.TestCase):
                 self.assertTrue((code / "uv.lock").is_file())
             self.assertTrue((out / "code/05/scripts/prepare_dataset.py").is_file())
             self.assertTrue((out / "code/06/scripts/check_paper_prior.py").is_file())
+            self.assertTrue((out / "code/06/scripts/check_glaze.py").is_file())
             for path in out.rglob("*"):
                 self.assertNotIn(path.name, {".env", ".venv", "outputs", "web", "weights", "evidence", "demo"})
                 self.assertNotIn(path.suffix, {".pt", ".safetensors", ".png", ".jpg", ".zip"})
@@ -47,11 +48,11 @@ class SubmissionTests(unittest.TestCase):
         main, refs = paper.split("## 参考文献")
         refs = refs.split("## 附录")[0]
         self.assertEqual(set(re.findall(r"\[(\d+)\]", main)), set(re.findall(r"^\[(\d+)\]", refs, re.M)))
-        for kind, count in (("图", 21), ("表", 19)):
+        for kind, count in (("图", 23), ("表", 19)):
             labels = re.findall(rf"^\*\*{kind} (\d+)　", main, re.M)
             self.assertEqual(labels, [str(n) for n in range(1, count + 1)])
         figures = re.findall(r"!\[.*?\]\(figures/(\d+)-.*?\.png\)", main)
-        self.assertEqual(figures, [f"{i:02d}" for i in range(1, 22)])
+        self.assertEqual(figures, [f"{i:02d}" for i in range(1, 24)])
         self.assertNotIn("镜框", main.split("## 2 相关工作")[0])
         prose = "".join(line for line in main.split("## 1 引言")[1].splitlines()
                         if not line.startswith(("#", "|", "!", "**", ">")))
@@ -65,7 +66,8 @@ class SubmissionTests(unittest.TestCase):
             selected_ids(ids, ids[:4])
 
     @unittest.skipUnless((prepare.PROJECTS["05"] / "outputs/test-38/scored/summary.json").exists()
-                         and (prepare.PROJECTS["06"] / "outputs/experiments/28-paper-prior.json").exists(),
+                         and (prepare.PROJECTS["06"] / "outputs/experiments/28-paper-prior.json").exists()
+                         and (prepare.PROJECTS["06"] / "outputs/experiments/glaze-29/checks.json").exists(),
                          "需要已有的两组本机实验记录，不在测试中生成新图")
     def test_frozen_evidence(self):
         ids = prepare.check_split(prepare.PROJECTS["05"])
@@ -92,6 +94,32 @@ class SubmissionTests(unittest.TestCase):
                 stream.write(b"\n")
             with self.assertRaisesRegex(ValueError, "摘要不一致"):
                 check_evidence(out, ids["val"], ids["test"])
+
+    @unittest.skipUnless((prepare.PROJECTS["06"] / "outputs/experiments/glaze-29/checks.json").exists(),
+                         "需要本机罩染记录")
+    def test_glaze_rejects_rollback_and_missing_filtered_case(self):
+        paper = (prepare.ROOT / "report/报告.md").read_text("utf-8")
+        val = prepare.check_split(prepare.PROJECTS["05"])["val"]
+        source = prepare.PROJECTS["06"] / "outputs"
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            exps = root / "experiments"
+            path = exps / "glaze-29/checks.json"
+            prepare.copy(source / "experiments/glaze-29/checks.json", path)
+            prepare.copy(source / "compose-val/report.json", root / "compose-val/report.json")
+            check_glaze(exps, val, paper)
+            with self.assertRaisesRegex(ValueError, "图 23"):
+                check_glaze(exps, val, paper.replace("17.44", "17.45"))
+            data = json.loads(path.read_bytes())
+            data["edges"] = [r for r in data["edges"] if not r["filtered"]]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "图 23"):
+                check_glaze(exps, val, paper)
+            row = data["widths"][0]
+            row["clear"]["pixels"] = row["original"]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "图 18"):
+                check_glaze(exps, val, paper)
 
     @unittest.skipUnless((prepare.PROJECTS["06"] / "outputs/experiments/25-art/report.json").exists(),
                          "需要本机开发题和绘画存档")

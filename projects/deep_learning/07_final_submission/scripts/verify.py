@@ -130,6 +130,7 @@ def check_evidence(root: Path, val: list[str], test: list[str]) -> None:
     compare(10, factors)
     check_language(exps)
     check_design(exps, compare)
+    check_glaze(exps, val, text)
     check_strokes(exps, compare)
     rows = json.loads((exps / "26-band/report.json").read_bytes())["rows"]
     eyes = [r["results"] for r in rows if r["seed"] == 42 and r["results"]["fused"]]
@@ -235,6 +236,36 @@ def check_design(exps: Path, compare) -> None:
         area, mae, signed = (median(float(r[key+"_"+k]) for r in valid) for k in ("area", "mae", "signed"))
         materials.append([str(len(valid)), f"{area:.2f}%", f"{mae:.2f}", f"{signed:+.2f}".replace("-", "−")])
     compare(14, materials)
+
+
+def check_glaze(exps: Path, val: list[str], text: str) -> None:
+    """38 份素描按作品配对；侧发只统计有效稿，不丢弃另一种子或另一画法。"""
+    checks = json.loads((exps / "glaze-29/checks.json").read_bytes())
+    source = (exps.parent / "compose-val/report.json").read_bytes()
+    require(checks["source"] == sha256(source).hexdigest(), "罩染与六配方源作品不匹配")
+    widths = checks["widths"]
+    require(len(widths) == 38 and {(r["frame"], r["style"]) for r in widths}
+            == {(f, style) for f in val for style in ("pencil", "soft")}, "图 18 验证人物或配方不符")
+    for r in widths:
+        require(r["pens"] == 160 and r["clear"]["pixels"] == r["direct"]["pixels"] != r["original"],
+                "图 18 移除罩染没有保留改宽结果")
+        require(all(r[key]["inside"] > 0 and r[key]["outside"] == r[key]["protected"] == 0
+                    for key in ("glaze", "thin", "clear", "direct")), "图 18 无变化或越界")
+    changes = [r["thin"]["inside"] for r in widths]
+    require(f"{min(changes):,}–{max(changes):,}" in text, "图 18 缩线像素范围与正文不符")
+
+    edges = checks["edges"]
+    people = set(val) - {"f1-014-01", "m-010-01", "f1-001-01", "f-037-01"}
+    expected = {(f, f"{method}-{seed}") for f in people for method in ("straight", "wave") for seed in (42, 1024)}
+    require(len(edges) == len(expected) == 60 and {(r["frame"], r["case"]) for r in edges} == expected
+            and [(r["frame"], r["case"]) for r in edges if r["filtered"]] == [("m1-011-01", "straight-1024")],
+            "图 23 侧发分母或过滤项不符")
+    valid = [r for r in edges if not r["filtered"]]
+    require(all(r["edge_pixels"] > 0 and r["outer_pixels"] > 0 and r["outer_changed"] == 0 for r in valid),
+            "图 23 收色观察区为空或外侧发生变化")
+    before, after = (mean(r[k] for r in valid) for k in ("standard_mae", "tapered_mae"))
+    require(f"由 {before:.2f} 降至 {after:.2f} 色阶" in text, "图 23 逐图平均色差与正文不符")
+    print(f"罩染：{len(widths)} 份素描移除颜色后与直接缩线相同，{len(valid)} 张侧发内缘 {before:.2f} → {after:.2f}")
 
 
 def check_strokes(exps: Path, compare) -> None:

@@ -16,6 +16,7 @@ from portrait_studio.finish import design, paint_finish
 from portrait_studio.language import Context, Query, suggest
 from portrait_studio.planning import Layer, Plan, apply
 from portrait_studio.studio import Studio
+from scripts.check_glaze import compare_width
 from scripts.check_shapes import supplement
 from scripts.evaluate_shapes import composite
 
@@ -90,6 +91,23 @@ class DesignTest(unittest.TestCase):
             reopened.confirm(direct["id"])
             np.testing.assert_array_equal(reopened.current_image(), expected)
             self.assertEqual((root/"bank.json").read_bytes(), bank)
+
+    def test_glaze_comparison_uses_separate_versions_and_leaves_source_alone(self) -> None:
+        c = synthetic()
+        c = replace(c, source={"frame_id": "test", "region_source": "manual", "medium": "pencil"},
+                    background=~c.hair)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/"work"
+            studio = Studio.create(root, c)
+            studio.confirm(studio.preview_text("头发画40笔，背景留白", 0)["id"])
+            studio.confirm(studio.preview_text("头发加20笔", 1)["id"])
+            before = studio.index.read_bytes()
+            row = compare_width(root)
+            self.assertEqual(row["pens"], 40)
+            self.assertNotEqual(row["glaze"]["pixels"], row["thin"]["pixels"])
+            self.assertNotEqual(row["clear"]["pixels"], row["original"])
+            self.assertEqual(row["clear"]["pixels"], row["direct"]["pixels"])
+            self.assertEqual(studio.index.read_bytes(), before)
 
     def test_little_headroom_does_not_turn_density_into_shine(self) -> None:
         base = np.zeros((64, 72, 3), dtype=np.uint8)

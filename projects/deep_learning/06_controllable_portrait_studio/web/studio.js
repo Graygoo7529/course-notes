@@ -8,6 +8,20 @@ const $ = id => document.getElementById(id);
 
 const THEMES = ["paper", "stone", "luminous"];
 const THEME_NAMES = { paper: "暖纸", stone: "玄石", luminous: "星夜" };
+const THEME_ICONS = {
+  paper: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>',
+  stone: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/>',
+  luminous: '<path d="m12 3 1.8 4.4L18.2 9l-4.4 1.8L12 15.2l-1.8-4.4L5.8 9l4.4-1.6L12 3Z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z"/><circle cx="6.5" cy="17.5" r="1"/>',
+};
+const PROVIDER_LABELS = {
+  rules: "本地规则",
+  qwen: "本地 Qwen3 + BGE",
+  openai: "OpenAI",
+  gemini: "Gemini",
+  deepseek: "DeepSeek",
+  jev: "JEV",
+  off: "关闭",
+};
 const CATEGORY_ICONS = {
   sketch: "✎",
   mood: "✦",
@@ -24,11 +38,15 @@ const state = {
   themeIndex: 0,
   adviser: "rules",
   decision: "off",
+  adviserMap: {},
+  decisionMap: {},
   presets: [],
   activePresetId: "sketch_artist",
+  previewOriginal: false,
   designId: null,
   designMeta: null,
   hasUserDesign: false,
+  designing: false,
   createHistory: [],
   createTurn: 0,
   works: [],
@@ -57,15 +75,53 @@ function showToast(text, duration = 2800) {
   toastTimer = setTimeout(() => { el.hidden = true; }, duration);
 }
 
-function setBusy(active, badgeText = "") {
+function setStageVeil(which, visible, labelText = "", { transparent = false } = {}) {
+  const veil = $(which === "create" ? "create-veil" : "edit-veil");
+  const label = $(which === "create" ? "create-veil-text" : "edit-veil-text");
+  if (!veil) return;
+  if (!visible) {
+    veil.hidden = true;
+    delete veil.dataset.transparent;
+    return;
+  }
+  if (labelText && label) label.textContent = labelText;
+  veil.dataset.transparent = String(transparent);
+  veil.hidden = false;
+}
+
+function setBusy(active, badgeText = "", { veil = null, transparentVeil = false } = {}) {
   state.busy = active;
   $("create-mat").dataset.busy = String(active && state.view === "create");
   $("edit-mat").dataset.busy = String(active && state.view === "edit");
-  $("btn-paint").disabled = active || !camera.canPaint();
+  $("btn-paint").disabled = active || state.designing || !camera.canPaint();
   $("paint-label").textContent = active && state.view === "create" ? (badgeText || "落笔成画…") : "定格成画";
   if (badgeText && state.view === "create") {
     $("create-badge").textContent = badgeText;
   }
+  if (veil === "create" || (!active && !$("create-veil").hidden)) {
+    setStageVeil("create", active, badgeText || "铺展画纸…", { transparent: transparentVeil });
+  }
+  if (veil === "edit" || (!active && !$("edit-veil").hidden)) {
+    setStageVeil("edit", active, badgeText || "落笔试画…", { transparent: transparentVeil });
+  }
+}
+
+async function preloadImage(url) {
+  if (!url) return;
+  const probe = new Image();
+  probe.src = url;
+  try {
+    await probe.decode();
+  } catch {
+    // 个别浏览器或空图容错
+  }
+}
+
+function triggerReveal(el, cls = "revealing") {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
 }
 
 const camera = createCameraController({
@@ -86,7 +142,7 @@ const camera = createCameraController({
         : kind === "photo"
           ? "已选照片"
           : "拖入或选入人像";
-    $("btn-paint").disabled = state.busy || !canPaint;
+    $("btn-paint").disabled = state.busy || state.designing || !canPaint;
   },
 });
 
@@ -95,6 +151,30 @@ function setDots(container, colors) {
   const dots = container.querySelectorAll("i");
   if (dots[0]) dots[0].style.background = c1;
   if (dots[1]) dots[1].style.background = c2;
+}
+
+function applyTheme(index, { notify = false } = {}) {
+  state.themeIndex = ((index % THEMES.length) + THEMES.length) % THEMES.length;
+  const theme = THEMES[state.themeIndex];
+  document.documentElement.dataset.theme = theme;
+  $("icon-theme").innerHTML = THEME_ICONS[theme];
+  $("btn-theme").title = `切换主题（当前：${THEME_NAMES[theme]}）`;
+  if (notify) showToast(`已切换至「${THEME_NAMES[theme]}」主题`, 1450);
+}
+
+function syncModelStatusHint() {
+  const advInfo = state.adviserMap[state.adviser];
+  const decInfo = state.decisionMap[state.decision];
+  const advName = PROVIDER_LABELS[state.adviser] || state.adviser;
+  const advDetail = advInfo && !advInfo.model.includes(advName) && state.adviser !== "qwen" && state.adviser !== "rules"
+    ? `${advName} · ${advInfo.model}`
+    : (advInfo?.model || advName);
+  const decText = state.decision === "off"
+    ? "独立核对关闭"
+    : `${PROVIDER_LABELS[state.decision] || state.decision} (${decInfo?.model || state.decision}) 盲审`;
+  $("model-hint").textContent = `当前：${advDetail} · ${decText}`;
+  const isOnlineActive = ["openai", "gemini", "deepseek"].includes(state.adviser) || state.decision !== "off";
+  $("model-active-dot").hidden = !isOnlineActive;
 }
 
 function switchView(nextView) {
@@ -128,10 +208,15 @@ function renderFilmstrip() {
   origBtn.className = "style-pill";
   origBtn.dataset.id = "original";
   origBtn.textContent = "原画面";
-  origBtn.setAttribute("aria-pressed", String(state.activePresetId === "original"));
+  origBtn.setAttribute("aria-pressed", String(state.previewOriginal));
   origBtn.onclick = () => {
-    state.activePresetId = "original";
-    camera.setPreviewParams({ medium: "original" });
+    if (state.previewOriginal && state.designMeta) {
+      state.previewOriginal = false;
+      camera.setPreviewParams(state.designMeta.preview_params);
+    } else {
+      state.previewOriginal = true;
+      camera.setPreviewParams({ medium: "original" });
+    }
     syncFilmstripSelection();
   };
   strip.append(origBtn);
@@ -148,31 +233,55 @@ function renderFilmstrip() {
     const txt = document.createElement("span");
     txt.textContent = preset.label;
     btn.append(dots, txt);
-    btn.setAttribute("aria-pressed", String(state.activePresetId === preset.id));
+    btn.setAttribute("aria-pressed", String(!state.previewOriginal && state.activePresetId === preset.id));
     btn.onclick = () => applyDesignText(preset.id, { fromPreset: preset.id });
     strip.append(btn);
   }
 }
 
 function syncFilmstripSelection() {
+  $("design-card").dataset.clickable = String(state.previewOriginal && Boolean(state.designMeta));
   for (const btn of $("style-strip").children) {
-    btn.setAttribute("aria-pressed", String(btn.dataset.id === state.activePresetId));
+    const active = btn.dataset.id === "original"
+      ? state.previewOriginal
+      : (!state.previewOriginal && btn.dataset.id === state.activePresetId);
+    btn.setAttribute("aria-pressed", String(active));
   }
 }
 
-function updateDesignCard(proposal) {
+function updateDesignCard(proposal, { animate = true } = {}) {
   state.designId = proposal.design_id;
   state.designMeta = proposal;
+  state.previewOriginal = false;
   setDots($("design-dots"), proposal.dots);
   $("design-title").textContent = proposal.title;
   $("design-summary").textContent = proposal.summary;
+
+  const srcEl = $("design-source");
+  if (proposal.source && proposal.source !== "rules") {
+    srcEl.textContent = PROVIDER_LABELS[proposal.source] || proposal.source;
+    srcEl.hidden = false;
+  } else {
+    srcEl.hidden = true;
+  }
+
   const auditFlag = $("audit-flag");
-  if (proposal.audit?.needs_review) {
+  if (proposal.audit) {
     auditFlag.hidden = false;
-    auditFlag.title = "意图核对提示：建议核对媒介或配色是否完全贴合原话";
+    if (proposal.audit.needs_review) {
+      auditFlag.dataset.kind = "warn";
+      auditFlag.textContent = "核对提示：留意画种或色调细节";
+      const diffs = (proposal.audit.differences || []).join("、");
+      auditFlag.title = diffs ? `独立核对检测到分歧字段：${diffs}` : "独立核对建议复核原句条件";
+    } else {
+      auditFlag.dataset.kind = "ok";
+      auditFlag.textContent = "✓ 意图已核对";
+      auditFlag.title = `已通过 ${PROVIDER_LABELS[proposal.audit.provider] || proposal.audit.provider} 独立盲审`;
+    }
   } else {
     auditFlag.hidden = true;
   }
+
   $("design-badges").replaceChildren(
     ...(proposal.badges || []).map(b => {
       const span = document.createElement("span");
@@ -181,15 +290,18 @@ function updateDesignCard(proposal) {
       return span;
     }),
   );
-  camera.setPreviewParams(proposal.preview_params);
+  if (animate) triggerReveal($("design-card"), "card-refresh");
+  camera.setPreviewParams(proposal.preview_params, { transition: animate });
+  syncFilmstripSelection();
 }
 
 function renderBubbles(container, items, onPick, inputEl) {
   container.replaceChildren(
-    ...items.map(item => {
+    ...items.map((item, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "inspire-chip";
+      btn.style.setProperty("--i", String(idx));
 
       const main = document.createElement("span");
       main.className = "chip-main";
@@ -229,7 +341,9 @@ function renderBubbles(container, items, onPick, inputEl) {
 
 async function refreshCreateSuggestions({ useLlm = false } = {}) {
   const btn = $("btn-refresh-create");
+  const cloud = $("create-bubbles");
   btn.classList.add("spinning");
+  if (useLlm) cloud.dataset.loading = "true";
   try {
     const res = await request("/suggestions", {
       mode: "create",
@@ -240,11 +354,12 @@ async function refreshCreateSuggestions({ useLlm = false } = {}) {
       use_llm: useLlm,
     }, { priority: false });
     if (res?.items) {
-      renderBubbles($("create-bubbles"), res.items, txt => applyDesignText(txt), $("create-input"));
+      renderBubbles(cloud, res.items, txt => applyDesignText(txt), $("create-input"));
     }
   } catch {
     // 后台灵感刷新失败不打断用户当前取景
   } finally {
+    cloud.dataset.loading = "false";
     btn.classList.remove("spinning");
   }
 }
@@ -253,7 +368,9 @@ async function refreshEditSuggestions({ useLlm = false } = {}) {
   if (!state.currentWorkId) return;
   const workId = state.currentWorkId;
   const btn = $("btn-refresh-edit");
+  const cloud = $("edit-bubbles");
   btn.classList.add("spinning");
+  if (useLlm) cloud.dataset.loading = "true";
   try {
     const res = await request("/suggestions", {
       mode: "edit",
@@ -264,18 +381,33 @@ async function refreshEditSuggestions({ useLlm = false } = {}) {
       use_llm: useLlm,
     }, { priority: false });
     if (res?.items && state.currentWorkId === workId) {
-      renderBubbles($("edit-bubbles"), res.items, txt => runEditAction(txt), $("edit-input"));
+      renderBubbles(cloud, res.items, txt => runEditAction(txt), $("edit-input"));
     }
   } catch {
     // 静默容错
   } finally {
+    cloud.dataset.loading = "false";
     btn.classList.remove("spinning");
   }
 }
 
 async function applyDesignText(text, { fromPreset = null } = {}) {
   const clean = text.trim();
-  if (!clean) return;
+  if (!clean || state.designing) return false;
+  const card = $("design-card");
+  const form = $("create-form");
+  const srcEl = $("design-source");
+
+  if (!fromPreset) {
+    state.designing = true;
+    card.dataset.loading = "true";
+    form.dataset.loading = "true";
+    $("btn-send-create").disabled = true;
+    $("btn-paint").disabled = true;
+    srcEl.textContent = `${PROVIDER_LABELS[state.adviser] || "模型"} 构思画风…`;
+    srcEl.hidden = false;
+  }
+
   try {
     const previous = (fromPreset || !state.hasUserDesign) ? null : state.designId;
     const res = await request("/atelier/design", {
@@ -286,21 +418,29 @@ async function applyDesignText(text, { fromPreset = null } = {}) {
     });
     state.activePresetId = fromPreset || res.design?.base_style || "custom";
     state.hasUserDesign = true;
-    syncFilmstripSelection();
-    updateDesignCard(res);
+    updateDesignCard(res, { animate: true });
     if (fromPreset) {
       state.createHistory = [];
     } else {
       state.createHistory.push(clean);
       refreshCreateSuggestions({ useLlm: state.adviser !== "rules" });
     }
+    return true;
   } catch (err) {
+    if (state.designMeta) updateDesignCard(state.designMeta, { animate: false });
     showToast(err.message);
+    return false;
+  } finally {
+    state.designing = false;
+    card.dataset.loading = "false";
+    form.dataset.loading = "false";
+    $("btn-send-create").disabled = false;
+    $("btn-paint").disabled = state.busy || !camera.canPaint();
   }
 }
 
 async function freezeAndPaint() {
-  if (state.busy) return;
+  if (state.busy || state.designing) return;
   let blob;
   try {
     blob = await camera.captureRawBlob();
@@ -309,27 +449,31 @@ async function freezeAndPaint() {
     return;
   }
 
-  setBusy(true, "配准人像…");
+  setBusy(true, "端详神态与配准…", { veil: "create" });
   const overlay = $("draft-overlay");
   try {
     if (!state.designId) {
       const initPlan = await request("/atelier/design", {
-        text: state.activePresetId === "original" ? "sketch_artist" : state.activePresetId,
+        text: !state.activePresetId || state.activePresetId === "original" ? "sketch_artist" : state.activePresetId,
         adviser: "rules",
       });
-      updateDesignCard(initPlan);
+      updateDesignCard(initPlan, { animate: false });
     }
     const frozen = await request("/frames", blob);
-    setBusy(true, "勾勒起稿…");
+    setBusy(true, "勾勒结构起稿…", { veil: "create" });
     const draftRes = await request("/atelier/draft", {
       frame: frozen.frame,
       design_id: state.designId,
     });
+    let draftShownAt = 0;
     if (draftRes?.draft) {
+      await preloadImage(draftRes.draft);
       overlay.src = draftRes.draft;
       overlay.hidden = false;
+      draftShownAt = performance.now();
     }
-    setBusy(true, "落笔精修…");
+    // 起稿浮现后退去重雾，仅在画布下沿保留轻柔水墨呼吸标，让用户清晰看见落笔起稿到成画的过渡
+    setBusy(true, "落笔晕染成画…", { veil: "create", transparentVeil: Boolean(draftRes?.draft) });
     const created = await request("/atelier/create", {
       frame: frozen.frame,
       design_id: state.designId,
@@ -338,10 +482,14 @@ async function freezeAndPaint() {
       showToast("本次生成触发了安全过滤，可微调光线或换一种画风再试");
       return;
     }
+    if (draftShownAt > 0) {
+      const elapsed = performance.now() - draftShownAt;
+      if (elapsed < 220) await new Promise(r => setTimeout(r, 220 - elapsed));
+    }
     await loadWorksIndex();
     $("edit-feed").replaceChildren();
     state.editHistory = [];
-    await openArtwork(created.artwork);
+    await openArtwork(created.artwork, { transitionLabel: "装裱入室…" });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -359,18 +507,22 @@ function setSplitPercent(pct) {
   $("label-right").hidden = clamped > 84;
 }
 
-function syncCompareStage() {
+function syncCompareStage({ animateReveal = false } = {}) {
   const ws = state.workState;
   if (!ws) return;
   const hasCandidate = Boolean(ws.pending_id && state.candidateUrl);
+  $("compare-viewport").dataset.comparing = String(hasCandidate && !state.holdingOriginal);
+
   if (state.holdingOriginal && state.alignedUrl) {
     $("art-after").src = state.alignedUrl;
     $("art-before").hidden = true;
     $("split-line").hidden = true;
     $("split-range").hidden = true;
     $("compare-labels").hidden = true;
+    $("edit-version-pill").textContent = "原照对照";
     return;
   }
+  $("edit-version-pill").textContent = `V${ws.current}`;
   if (hasCandidate) {
     $("art-before").src = state.currentUrl;
     $("art-after").src = state.candidateUrl;
@@ -388,6 +540,7 @@ function syncCompareStage() {
     $("split-range").hidden = true;
     $("compare-labels").hidden = true;
   }
+  if (animateReveal) triggerReveal($("art-after"), "revealing");
 }
 
 function appendFeedBubble(text, role = "studio") {
@@ -423,7 +576,9 @@ function renderSiblings(siblings, activeId) {
       label.textContent = `${item.title} · V${item.current}`;
       btn.append(dots, label);
       btn.onclick = () => {
-        if (item.id !== state.currentWorkId) openArtwork(item.id);
+        if (item.id !== state.currentWorkId && !state.busy) {
+          openArtwork(item.id, { transitionLabel: `展开「${item.title}」…` });
+        }
       };
       return btn;
     }),
@@ -465,11 +620,11 @@ function renderWorkHeader(ws) {
   renderSiblings(ws.siblings, ws.id);
 }
 
-async function openArtwork(workId) {
+async function openArtwork(workId, { transitionLabel = "展开画卷…" } = {}) {
   const seq = ++state.viewSeq;
   state.currentWorkId = workId;
   switchView("edit");
-  setBusy(true);
+  setBusy(true, transitionLabel, { veil: "edit" });
   try {
     const ws = await request(`/atelier/works/${workId}`);
     if (seq !== state.viewSeq) return;
@@ -477,7 +632,9 @@ async function openArtwork(workId) {
 
     const curBlob = await request(`/atelier/works/${workId}/layer?kind=current`);
     if (seq !== state.viewSeq) return;
-    state.currentUrl = setBlobSlot("art:current", curBlob);
+    const nextCurUrl = setBlobSlot("art:current", curBlob);
+    await preloadImage(nextCurUrl);
+    state.currentUrl = nextCurUrl;
 
     if (ws.has_aligned) {
       const alBlob = await request(`/atelier/works/${workId}/layer?kind=aligned`);
@@ -490,14 +647,16 @@ async function openArtwork(workId) {
     if (ws.pending_id) {
       const candBlob = await request(`/atelier/works/${workId}/layer?kind=candidate&candidate=${ws.pending_id}`);
       if (seq !== state.viewSeq) return;
-      state.candidateUrl = setBlobSlot("art:candidate", candBlob);
+      const nextCandUrl = setBlobSlot("art:candidate", candBlob);
+      await preloadImage(nextCandUrl);
+      state.candidateUrl = nextCandUrl;
       setSplitPercent(50);
     } else {
       state.candidateUrl = setBlobSlot("art:candidate", null);
     }
 
     renderWorkHeader(ws);
-    syncCompareStage();
+    syncCompareStage({ animateReveal: true });
     refreshEditSuggestions({ useLlm: false });
   } catch (err) {
     showToast(err.message);
@@ -506,16 +665,35 @@ async function openArtwork(workId) {
   }
 }
 
+function inferEditTransitionLabel(text) {
+  if (/局部重绘|重绘.*?(头发|发束|发丝|发型|发区)|(头发|发束|发型).*?(重画|重绘|蓬松|飘逸)/.test(text)) {
+    return "锁住五官，局部晕染重绘发束…";
+  }
+  if (/两侧|耳下|齐唇|留到下巴|留长|波浪|微卷|直发/.test(text)) {
+    return "勾勒侧发轮廓与波浪笔迹…";
+  }
+  if (/(换成|改成|重画|画成|演绎).*?(素描|铅笔|炭笔|速写|水彩|漫画|彩漫)/.test(text)) {
+    return "研墨换风，演绎同源新作…";
+  }
+  if (/暖米|旧书页|冷灰|白纸|背景|薄荷绿|浅蓝|底纹/.test(text)) {
+    return "调和画纸与背景呼吸感…";
+  }
+  return "落笔试画局部细节…";
+}
+
 async function runEditAction(text) {
   const clean = text.trim();
-  if (!clean || !state.currentWorkId || state.busy) return;
+  if (!clean || !state.currentWorkId || state.busy) return false;
   if (state.workState?.pending_id) {
     showToast("请先决定「留下这一笔」或「放弃」当前试画");
-    return;
+    return false;
   }
   const workId = state.currentWorkId;
+  const form = $("edit-form");
   appendFeedBubble(clean, "user");
-  setBusy(true);
+  form.dataset.loading = "true";
+  $("btn-send-edit").disabled = true;
+  setBusy(true, inferEditTransitionLabel(clean), { veil: "edit" });
   try {
     const res = await request(`/atelier/works/${workId}/act`, {
       base: state.workState.current,
@@ -526,20 +704,24 @@ async function runEditAction(text) {
       state.editHistory.push(clean);
       appendFeedBubble(res.message, "studio");
       await loadWorksIndex();
-      await openArtwork(res.artwork);
-      return;
+      await openArtwork(res.artwork, { transitionLabel: `展开「${res.title || "新风格"}」…` });
+      return true;
     }
     if (res.status === "preview" && res.candidate) {
       state.editHistory.push(clean);
       appendFeedBubble(res.summary || res.message, "studio");
-      await openArtwork(workId);
+      await openArtwork(workId, { transitionLabel: "呈递试画对比…" });
       if (res.summary) $("decision-text").textContent = res.summary;
-      return;
+      return true;
     }
     appendFeedBubble(res.message || "未能直接执行，可换一种更具体的说法试试", "studio");
+    return false;
   } catch (err) {
     appendFeedBubble(err.message, "studio");
+    return false;
   } finally {
+    form.dataset.loading = "false";
+    $("btn-send-edit").disabled = false;
     setBusy(false);
   }
 }
@@ -547,11 +729,11 @@ async function runEditAction(text) {
 async function confirmCandidate() {
   const ws = state.workState;
   if (!ws?.pending_id || !state.currentWorkId || state.busy) return;
-  setBusy(true);
+  setBusy(true, "落版定稿…", { veil: "edit" });
   try {
     await request(`/works/${state.currentWorkId}/confirm`, { candidate: ws.pending_id });
     await loadWorksIndex();
-    await openArtwork(state.currentWorkId);
+    await openArtwork(state.currentWorkId, { transitionLabel: "落版定稿…" });
     if (state.adviser !== "rules") {
       refreshEditSuggestions({ useLlm: true });
     }
@@ -565,10 +747,10 @@ async function confirmCandidate() {
 async function cancelCandidate() {
   const ws = state.workState;
   if (!ws?.pending_id || !state.currentWorkId || state.busy) return;
-  setBusy(true);
+  setBusy(true, "收起试画…", { veil: "edit" });
   try {
     await request(`/works/${state.currentWorkId}/cancel`, { candidate: ws.pending_id });
-    await openArtwork(state.currentWorkId);
+    await openArtwork(state.currentWorkId, { transitionLabel: "收起试画…" });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -579,12 +761,12 @@ async function cancelCandidate() {
 async function undoVersion() {
   const ws = state.workState;
   if (!ws || !ws.can_undo || ws.pending_id || !state.currentWorkId || state.busy) return;
-  setBusy(true);
+  setBusy(true, "退回上一笔…", { veil: "edit" });
   try {
     await request(`/works/${state.currentWorkId}/undo`, { base: ws.current });
     appendFeedBubble("已退回上一版画稿", "studio");
     await loadWorksIndex();
-    await openArtwork(state.currentWorkId);
+    await openArtwork(state.currentWorkId, { transitionLabel: "退回上一笔…" });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -632,26 +814,34 @@ async function openDrawer() {
     card.type = "button";
     card.className = "work-card";
     card.setAttribute("aria-current", String(item.id === state.currentWorkId));
+
+    const wrap = document.createElement("div");
+    wrap.className = "work-thumb-wrap";
     const img = document.createElement("img");
     img.alt = item.title;
+    wrap.append(img);
+
     const title = document.createElement("div");
     title.className = "work-card-title";
     title.textContent = item.title;
     const sub = document.createElement("div");
     sub.className = "work-card-sub";
     sub.textContent = `版本 V${item.current}`;
-    card.append(img, title, sub);
+    card.append(wrap, title, sub);
     card.onclick = () => {
       closeDrawer();
       $("edit-feed").replaceChildren();
-      openArtwork(item.id);
+      openArtwork(item.id, { transitionLabel: `展开「${item.title}」…` });
     };
     grid.append(card);
-    // 顺序串行加载缩略图，避免并发触发单锁 409
+    // 顺序串行加载缩略图，就绪后柔和渐显
     request(`/atelier/works/${item.id}/layer?kind=current`, undefined, { priority: false })
-      .then(blob => {
+      .then(async blob => {
         if (blob && !$("works-drawer").hidden) {
-          img.src = setBlobSlot(`thumb:${item.id}`, blob);
+          const url = setBlobSlot(`thumb:${item.id}`, blob);
+          await preloadImage(url);
+          img.src = url;
+          wrap.dataset.ready = "true";
         }
       })
       .catch(() => {});
@@ -668,12 +858,7 @@ function bindEvents() {
   $("tab-create").onclick = () => switchView("create");
   $("tab-edit").onclick = () => switchView("edit");
 
-  $("btn-theme").onclick = () => {
-    state.themeIndex = (state.themeIndex + 1) % THEMES.length;
-    const theme = THEMES[state.themeIndex];
-    document.documentElement.dataset.theme = theme;
-    showToast(`已切换至「${THEME_NAMES[theme]}」主题`, 1500);
-  };
+  $("btn-theme").onclick = () => applyTheme(state.themeIndex + 1, { notify: true });
 
   const pop = $("model-popover");
   $("btn-models").onclick = ev => {
@@ -683,7 +868,7 @@ function bindEvents() {
     $("btn-models").setAttribute("aria-expanded", String(!nextHidden));
   };
   document.addEventListener("click", ev => {
-    if (!pop.hidden && !pop.contains(ev.target) && ev.target !== $("btn-models")) {
+    if (!pop.hidden && !pop.contains(ev.target) && !ev.target.closest("#btn-models")) {
       pop.hidden = true;
       $("btn-models").setAttribute("aria-expanded", "false");
     }
@@ -691,11 +876,25 @@ function bindEvents() {
 
   $("select-adviser").onchange = ev => {
     state.adviser = ev.target.value;
+    syncModelStatusHint();
+    showToast(`设计模型已切换为「${PROVIDER_LABELS[state.adviser] || state.adviser}」`, 1600);
     if (state.view === "create") refreshCreateSuggestions({ useLlm: state.adviser !== "rules" });
     else refreshEditSuggestions({ useLlm: state.adviser !== "rules" });
   };
   $("select-decision").onchange = ev => {
     state.decision = ev.target.value;
+    syncModelStatusHint();
+    const label = state.decision === "off" ? "已关闭独立意图核对" : `已启用「${PROVIDER_LABELS[state.decision] || state.decision}」独立盲审`;
+    showToast(label, 1600);
+  };
+
+  // 点击配方微标卡可从「原画面」秒切回当前设计好的画风预览
+  $("design-card").onclick = () => {
+    if (state.previewOriginal && state.designMeta) {
+      state.previewOriginal = false;
+      camera.setPreviewParams(state.designMeta.preview_params);
+      syncFilmstripSelection();
+    }
   };
 
   $("btn-camera").onclick = () => camera.toggleCamera();
@@ -707,11 +906,14 @@ function bindEvents() {
   };
 
   $("btn-sample").onclick = async () => {
+    setStageVeil("create", true, "载入示例人像…");
     try {
       const sampleBlob = await request("/sample");
       await camera.loadBlob(sampleBlob, "sample");
     } catch (err) {
       showToast(err.message);
+    } finally {
+      setStageVeil("create", false);
     }
   };
 
@@ -746,21 +948,36 @@ function bindEvents() {
 
   $("btn-paint").onclick = freezeAndPaint;
 
-  $("create-form").onsubmit = ev => {
+  $("create-form").onsubmit = async ev => {
     ev.preventDefault();
-    const text = $("create-input").value;
-    if (!text.trim()) return;
-    $("create-input").value = "";
-    applyDesignText(text);
+    const input = $("create-input");
+    const text = input.value.trim();
+    if (!text) return;
+    if (state.designing || state.busy) {
+      showToast("正在构思或落笔中，请稍候");
+      return;
+    }
+    input.value = "";
+    const ok = await applyDesignText(text);
+    if (!ok && !input.value) input.value = text;
   };
   $("btn-refresh-create").onclick = () => refreshCreateSuggestions({ useLlm: state.adviser !== "rules" });
 
-  $("edit-form").onsubmit = ev => {
+  $("edit-form").onsubmit = async ev => {
     ev.preventDefault();
-    const text = $("edit-input").value;
-    if (!text.trim()) return;
-    $("edit-input").value = "";
-    runEditAction(text);
+    const input = $("edit-input");
+    const text = input.value.trim();
+    if (!text) return;
+    if (state.busy) {
+      showToast("画室正在处理上一笔，请稍候");
+      return;
+    }
+    if (state.workState?.pending_id) {
+      showToast("请先决定「留下这一笔」或「放弃」当前试画");
+      return;
+    }
+    input.value = "";
+    await runEditAction(text);
   };
   $("btn-refresh-edit").onclick = () => refreshEditSuggestions({ useLlm: state.adviser !== "rules" });
 
@@ -819,28 +1036,37 @@ function bindEvents() {
   window.addEventListener("keydown", ev => {
     if (ev.key === "Escape") {
       if (!$("works-drawer").hidden) closeDrawer();
-      if (!pop.hidden) pop.hidden = true;
+      if (!pop.hidden) {
+        pop.hidden = true;
+        $("btn-models").setAttribute("aria-expanded", "false");
+      }
     }
   });
 }
 
 async function bootstrap() {
+  const urlTheme = new URLSearchParams(location.search).get("theme");
+  const initThemeIdx = THEMES.indexOf(urlTheme);
+  applyTheme(initThemeIdx >= 0 ? initThemeIdx : 0);
+
   bindEvents();
   camera.drawPlaceholder();
+  setStageVeil("create", true, "铺展画纸…");
 
   try {
     const opts = await request("/options");
     state.presets = opts.atelier?.presets || [];
+    state.adviserMap = opts.advisers || {};
+    state.decisionMap = opts.decisions || {};
     renderFilmstrip();
 
     const advSelect = $("select-adviser");
     advSelect.replaceChildren();
     let preferredAdviser = "rules";
-    for (const [key, info] of Object.entries(opts.advisers || {})) {
-      const opt = new Option(
-        info.available ? info.model : `${info.model} (未配置)`,
-        key,
-      );
+    for (const [key, info] of Object.entries(state.adviserMap)) {
+      const prefix = ["openai", "gemini", "deepseek"].includes(key) ? `${PROVIDER_LABELS[key]} · ` : "";
+      const label = `${prefix}${info.model}`;
+      const opt = new Option(info.available ? label : `${label} (未配置)`, key);
       opt.disabled = !info.available;
       advSelect.add(opt);
       if (key === "qwen" && info.available) preferredAdviser = "qwen";
@@ -850,21 +1076,21 @@ async function bootstrap() {
 
     const decSelect = $("select-decision");
     decSelect.replaceChildren();
-    for (const [key, info] of Object.entries(opts.decisions || {})) {
-      const opt = new Option(
-        info.available ? info.model : `${info.model} (未配置)`,
-        key,
-      );
+    for (const [key, info] of Object.entries(state.decisionMap)) {
+      const prefix = ["openai", "gemini", "jev"].includes(key) ? `${PROVIDER_LABELS[key]} · ` : "";
+      const label = `${prefix}${info.model}`;
+      const opt = new Option(info.available ? label : `${label} (未配置)`, key);
       opt.disabled = !info.available;
       decSelect.add(opt);
     }
     decSelect.value = "off";
+    syncModelStatusHint();
 
     const initProposal = await request("/atelier/design", {
       text: "sketch_artist",
       adviser: "rules",
     });
-    updateDesignCard(initProposal);
+    updateDesignCard(initProposal, { animate: false });
 
     if (opts.atelier?.has_sample) {
       $("btn-sample").hidden = false;
@@ -880,6 +1106,8 @@ async function bootstrap() {
     }
   } catch (err) {
     showToast(err.message || "无法连接本机画室服务");
+  } finally {
+    setStageVeil("create", false);
   }
 }
 

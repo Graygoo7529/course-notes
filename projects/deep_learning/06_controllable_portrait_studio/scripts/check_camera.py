@@ -80,6 +80,7 @@ def main() -> None:
     parser.add_argument("--chromium", type=Path, help="指定 Chromium / Edge 可执行文件")
     parser.add_argument("--video", type=Path, help="可选的本地 Y4M 模拟摄像头源")
     parser.add_argument("--paint", action="store_true", help="连同真实 GPU 定格成画与画室多轮精修一并验收")
+    parser.add_argument("--llm", action="store_true", help="在浏览器中实测切换在线 LLM 与独立盲审模型")
     args = parser.parse_args()
 
     venv_py = ROOT / ".venv/Scripts/python.exe"
@@ -121,20 +122,60 @@ def main() -> None:
                 page.goto(f"http://127.0.0.1:{port}/studio/")
                 page.wait_for_function("document.querySelectorAll('#style-strip button').length >= 5")
                 page.wait_for_function("document.querySelectorAll('#create-bubbles .inspire-chip').length >= 4")
+                page.wait_for_function("document.querySelector('#create-veil').hidden")
                 assert page.evaluate("document.querySelector('#video').srcObject === null")
 
-                # 1. 开启虚拟摄像头，确认无音频轨道且实时画面刷新
+                # 0. 检查模型浮层与气泡角标填入交互
+                page.click("#btn-models")
+                assert page.is_visible("#model-popover")
+                if (ROOT / ".env").is_file():
+                    assert page.evaluate("!document.querySelector(\"#select-adviser option[value='openai']\").disabled")
+                    assert page.evaluate("!document.querySelector(\"#select-adviser option[value='gemini']\").disabled")
+                    assert page.evaluate("!document.querySelector(\"#select-decision option[value='jev']\").disabled")
+                if args.llm:
+                    page.set_default_timeout(60000)
+                    page.select_option("#select-adviser", "openai")
+                    page.select_option("#select-decision", "jev")
+                    assert page.evaluate("!document.querySelector('#model-active-dot').hidden")
+                    page.keyboard.press("Escape")
+                    page.fill("#create-input", "冬日清晨一样清冽安静的画面，带着一点雾蓝与留白")
+                    page.press("#create-input", "Enter")
+                    page.wait_for_function("document.querySelector('#design-source').textContent === 'OpenAI'")
+                    assert page.evaluate("!document.querySelector('#audit-flag').hidden")
+                    page.click("#btn-models")
+                    page.select_option("#select-adviser", "qwen")
+                    page.select_option("#select-decision", "off")
+                    page.set_default_timeout(20000)
+                page.keyboard.press("Escape")
+                assert page.evaluate("document.querySelector('#model-popover').hidden")
+
+                # 验证气泡右上角 ↗ 填入输入框微调不直接提交
+                page.click("#create-bubbles .inspire-chip .chip-fill")
+                assert page.evaluate("document.querySelector('#create-input').value.length >= 6")
+                page.fill("#create-input", "")
+
+                # 1. 开启虚拟摄像头，确认无音频轨道且原画面 ⇄ 风格预览可双向秒切
                 page.click("#btn-camera")
                 page.wait_for_function("document.querySelector('#create-badge').textContent === '实时取景'")
                 assert page.evaluate("document.querySelector('#video').srcObject.getAudioTracks().length === 0")
+                page.click("#style-strip button[data-id='original']")
+                assert page.evaluate(
+                    "document.querySelector(\"#style-strip button[data-id='original']\").getAttribute('aria-pressed') === 'true'"
+                )
+                page.click("#design-card")
+                assert page.evaluate(
+                    "document.querySelector(\"#style-strip button[data-id='original']\").getAttribute('aria-pressed') === 'false'"
+                )
 
-                # 2. 自然语言驱动实时风格预览（松绿水彩设色 -> 抽象秋日意境自主设计 -> 古典暖纸素描）
+                # 2. 自然语言驱动实时风格预览（先定在清雅素描，再依次切松绿水彩 -> 抽象秋日意境 -> 古典暖纸素描）
+                page.click("#style-strip button[data-id='sketch_artist']")
+                page.wait_for_function("document.querySelector('#design-title').textContent === '清雅画师素描'")
                 before_canvas = page.evaluate("document.querySelector('#preview-canvas').toDataURL()")
                 page.fill("#create-input", "雨后森林般清透的松绿水彩，笔触松弛多留白")
                 page.press("#create-input", "Enter")
                 page.wait_for_function(
-                    "document.querySelector('#design-title').textContent.includes('水彩') || "
-                    "document.querySelector('#design-title').textContent.includes('松绿')"
+                    "document.querySelector('#design-card').dataset.loading === 'false' && "
+                    "document.querySelector('#design-title').textContent !== '清雅画师素描'"
                 )
                 after_color_canvas = page.evaluate("document.querySelector('#preview-canvas').toDataURL()")
                 assert after_color_canvas != before_canvas
@@ -143,13 +184,15 @@ def main() -> None:
                 page.fill("#create-input", "一张像秋天傍晚一样安静的画，有一点怀旧，不要太鲜艳")
                 page.press("#create-input", "Enter")
                 page.wait_for_function(
-                    "prev => document.querySelector('#design-title').textContent !== prev",
+                    "prev => document.querySelector('#design-card').dataset.loading === 'false' && "
+                    "document.querySelector('#design-title').textContent !== prev",
                     arg=prev_title,
                 )
 
                 page.fill("#create-input", "像旧书页里安静的铅笔肖像，换用古典暖米纸")
                 page.press("#create-input", "Enter")
                 page.wait_for_function(
+                    "document.querySelector('#design-card').dataset.loading === 'false' && "
                     "['素描', '铅笔', '擦笔', '速写', '暖米'].some(k => "
                     "document.querySelector('#design-title').textContent.includes(k))"
                 )
@@ -185,6 +228,25 @@ def main() -> None:
 
                     page.click("#btn-undo")
                     page.wait_for_function("document.querySelector('#edit-version-pill').textContent === 'V1'")
+                    page.wait_for_function("document.querySelector('#edit-veil').hidden")
+
+                    # 按住对比原照与松手恢复
+                    hold_box = page.locator("#btn-hold-orig").bounding_box()
+                    assert hold_box is not None
+                    page.mouse.move(hold_box["x"] + hold_box["width"] / 2, hold_box["y"] + hold_box["height"] / 2)
+                    page.mouse.down()
+                    assert page.evaluate("document.querySelector('#edit-version-pill').textContent === '原照对照'")
+                    page.mouse.up()
+                    assert page.evaluate("document.querySelector('#edit-version-pill').textContent === 'V1'")
+
+                    # 作品集抽屉打开、缩略图渐显就绪与 Escape 关闭
+                    page.click("#btn-works")
+                    page.wait_for_function("!document.querySelector('#works-drawer').hidden")
+                    page.wait_for_function(
+                        "document.querySelector('#works-grid .work-thumb-wrap')?.dataset.ready === 'true'"
+                    )
+                    page.keyboard.press("Escape")
+                    assert page.evaluate("document.querySelector('#works-drawer').hidden")
 
                     with page.expect_download() as dl:
                         page.click("#btn-save")

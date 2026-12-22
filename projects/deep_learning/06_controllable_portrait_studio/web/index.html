@@ -37,23 +37,25 @@
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h10M7 13h6"/></svg>
       <span id="works-count" class="count-pill" hidden>0</span>
     </button>
-    <button type="button" id="btn-theme" class="icon-btn" title="切换主题" aria-label="切换画室主题">
+    <button type="button" id="btn-theme" class="icon-btn" title="切换主题（当前：暖纸）" aria-label="切换画室主题">
       <svg id="icon-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
     </button>
     <div class="popover-anchor">
       <button type="button" id="btn-models" class="icon-btn" title="模型选择" aria-label="模型选择" aria-expanded="false">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        <span id="model-active-dot" class="active-dot" hidden></span>
       </button>
       <div id="model-popover" class="popover" hidden>
         <div class="popover-title">语言与风格模型</div>
         <label class="field">
-          <span>设计模型</span>
+          <span>设计模型（Language → Design）</span>
           <select id="select-adviser"></select>
         </label>
         <label class="field">
-          <span>意图核对</span>
+          <span>意图核对（独立盲审）</span>
           <select id="select-decision"></select>
         </label>
+        <div id="model-hint" class="popover-hint"></div>
       </div>
     </div>
   </div>
@@ -68,6 +70,13 @@
           <video id="video" muted playsinline hidden></video>
           <canvas id="preview-canvas" width="384" height="480" aria-label="实时风格预览画布"></canvas>
           <img id="draft-overlay" class="draft-overlay" alt="起稿过渡画面" hidden>
+
+          <div id="create-veil" class="stage-veil" hidden aria-live="polite">
+            <div class="veil-pill">
+              <span class="ink-ripple" aria-hidden="true"><i></i><i></i></span>
+              <span id="create-veil-text" class="veil-label">铺展画纸…</span>
+            </div>
+          </div>
 
           <div class="stage-top">
             <span id="create-badge" class="glass-pill">待选人像</span>
@@ -101,14 +110,17 @@
     </div>
 
     <aside class="console-col">
-      <div id="design-card" class="recipe-card">
+      <div id="design-card" class="recipe-card" data-loading="false">
         <div class="recipe-head">
           <span id="design-dots" class="dual-dots"><i></i><i></i></span>
           <h2 id="design-title">清雅画师素描</h2>
-          <span id="audit-flag" class="audit-dot" hidden title="核对提示：建议留意画风细节"></span>
+          <span id="design-source" class="source-pill" hidden></span>
         </div>
         <p id="design-summary" class="recipe-summary">纸面通透留白，铅笔排线克制细腻，忠实保留人物神态</p>
-        <div id="design-badges" class="badge-row"></div>
+        <div class="recipe-foot">
+          <div id="design-badges" class="badge-row"></div>
+          <span id="audit-flag" class="audit-pill" hidden></span>
+        </div>
       </div>
 
       <div class="inspire-box">
@@ -118,14 +130,15 @@
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>
         </div>
-        <div id="create-bubbles" class="bubble-cloud"></div>
+        <div id="create-bubbles" class="bubble-cloud" data-loading="false"></div>
       </div>
 
-      <form id="create-form" class="input-dock">
+      <form id="create-form" class="input-dock" data-loading="false">
         <input id="create-input" type="text" maxlength="240" autocomplete="off"
                placeholder="说说想要的画面意境、素描纸感或色调…">
-        <button type="submit" class="send-btn" aria-label="设计画风">
-          <svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        <button type="submit" id="btn-send-create" class="send-btn" aria-label="设计画风">
+          <svg class="icon-arrow" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          <span class="btn-spinner" aria-hidden="true"></span>
         </button>
       </form>
     </aside>
@@ -135,12 +148,19 @@
   <section id="view-edit" class="workspace" aria-label="作品画室" hidden>
     <div class="stage-col">
       <div id="edit-mat" class="stage-mat" data-busy="false">
-        <div id="compare-viewport" class="canvas-frame compare-frame" style="--split: 50%">
+        <div id="compare-viewport" class="canvas-frame compare-frame" style="--split: 50%" data-comparing="false">
           <img id="art-after" class="art-layer" alt="修改后画稿">
           <img id="art-before" class="art-layer art-clipped" alt="当前画稿" hidden>
 
           <div id="split-line" class="split-line" hidden>
             <span class="split-knob" aria-hidden="true">⇄</span>
+          </div>
+
+          <div id="edit-veil" class="stage-veil" hidden aria-live="polite">
+            <div class="veil-pill">
+              <span class="ink-ripple" aria-hidden="true"><i></i><i></i></span>
+              <span id="edit-veil-text" class="veil-label">落笔试画…</span>
+            </div>
           </div>
 
           <div class="stage-top">
@@ -197,14 +217,15 @@
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>
         </div>
-        <div id="edit-bubbles" class="bubble-cloud"></div>
+        <div id="edit-bubbles" class="bubble-cloud" data-loading="false"></div>
       </div>
 
-      <form id="edit-form" class="input-dock">
+      <form id="edit-form" class="input-dock" data-loading="false">
         <input id="edit-input" type="text" maxlength="240" autocomplete="off"
                placeholder="调整发丝形状、粗细、光泽、局部重绘或换一种画风…">
-        <button type="submit" class="send-btn" aria-label="执行修改">
-          <svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        <button type="submit" id="btn-send-edit" class="send-btn" aria-label="执行修改">
+          <svg class="icon-arrow" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          <span class="btn-spinner" aria-hidden="true"></span>
         </button>
       </form>
     </aside>

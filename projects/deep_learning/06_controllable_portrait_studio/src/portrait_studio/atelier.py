@@ -558,7 +558,7 @@ def _cloud_design(provider: str, text: str, previous: AtelierDesign | None) -> A
     if provider == "openai":
         body, _ = _post("responses", {
             "model": model, "store": False, "reasoning": {"effort": "low"},
-            "max_output_tokens": 600, "instructions": LLM_DESIGN_PROMPT, "input": payload_input,
+            "max_output_tokens": 2048, "instructions": LLM_DESIGN_PROMPT, "input": payload_input,
             "text": {"format": {"type": "json_schema", "name": "atelier_design", "strict": True, "schema": DESIGN_SCHEMA}},
         })
         parts = [p["text"] for m in body.get("output", []) if m.get("type") == "message"
@@ -566,18 +566,18 @@ def _cloud_design(provider: str, text: str, previous: AtelierDesign | None) -> A
         raw = parts[0] if parts else ""
     elif provider == "deepseek":
         body, _ = post_text("deepseek", "chat/completions", {
-            "model": model, "max_tokens": 600, "response_format": {"type": "json_object"},
+            "model": model, "max_tokens": 2048, "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": LLM_DESIGN_PROMPT + "\n严格按此 Schema 输出 JSON：" + json.dumps(DESIGN_SCHEMA, ensure_ascii=False)},
                 {"role": "user", "content": payload_input},
             ],
         })
-        raw = body["choices"][0]["message"]["content"]
+        raw = body["choices"][0]["message"]["content"] or ""
     else:
         body, _ = post_text("gemini", "interactions", {
             "model": model, "store": False, "system_instruction": LLM_DESIGN_PROMPT, "input": payload_input,
             "response_format": {"type": "text", "mime_type": "application/json", "schema": DESIGN_SCHEMA},
-            "generation_config": {"thinking_level": "low", "max_output_tokens": 600},
+            "generation_config": {"thinking_level": "low", "max_output_tokens": 2048},
         })
         parts = [c["text"] for s in body.get("steps", []) if s.get("type") == "model_output"
                  for c in s.get("content", []) if c.get("type") == "text"]
@@ -1617,7 +1617,12 @@ class Atelier:
 
         # 3. 引导式局部扩散重绘（或已有长发时的发型质感重绘）
         hair_goal = _parse_natural_sidehair(clean)
-        wants_inpaint = bool(re.search(r"局部重绘|重绘.*?(?:头发|发束|发丝|发型)|蓬松柔顺", clean))
+        wants_inpaint = bool(
+            re.search(
+                r"局部重绘|重绘.*?(?:头发|发束|发丝|发型|发区)|(?:头发|发束|发型).*?(?:重画|重绘|蓬松|飘逸)",
+                clean,
+            )
+        )
 
         if hair_goal is not None and not wants_inpaint:
             with self.workshop._lock:
@@ -1748,12 +1753,16 @@ class Atelier:
             background_changed=layer_info.get("background", "reset") != "reset",
             eyes_protected=has_eye_lock,
         )
-        if normalized is None and adviser in ("openai", "gemini", "deepseek") and configured(adviser):
+        if normalized is None and (
+            (adviser in ("openai", "gemini", "deepseek") and configured(adviser))
+            or (adviser == "qwen" and self.models is not None and (self.models / "Qwen3-0.6B/model.safetensors").is_file())
+        ):
             normalized = self._llm_normalize_edit(
                 adviser, clean,
                 current_strokes=layer_info["count"],
                 remaining=st["capacity"] - layer_info["count"],
                 current_finish=layer_info.get("finish", "none"),
+                eyes_protected=has_eye_lock,
             )
         target_cmd = normalized or clean
         result = self.workshop.preview(name, base, target_cmd)
@@ -1763,7 +1772,8 @@ class Atelier:
         return result
 
     def _llm_normalize_edit(self, provider: str, text: str, *,
-                            current_strokes: int, remaining: int, current_finish: str) -> str | None:
+                            current_strokes: int, remaining: int, current_finish: str,
+                            eyes_protected: bool = True) -> str | None:
         from .adviser import MODELS as CLOUD_MODELS
 
         schema = {
@@ -1772,42 +1782,62 @@ class Atelier:
             "required": ["command"],
             "properties": {"command": {"type": "string"}},
         }
+        eye_note = "末尾自动加上“，眼睛不要动”。" if eyes_protected else ""
         sys_prompt = (
             "将用户的局部改画口语转译为一句画室可执行短令（不适用则返回空字符串）："
             f"当前已有发丝 {current_strokes} 笔（还可加 {remaining} 笔），当前材质 {current_finish}。"
             "可选句式：头发画25笔 / 头发再加20笔 / 发丝画细35%，位置和间距不变 / 发丝加粗20% / 发丝画淡25% / "
             "头发更有层次 / 头发更有光泽 / 头发增加金色反光 / 头发水彩罩染 / 头发漫画分色 / 去掉发束效果 / "
             "背景安静一点，人物不动 / 背景留白，人物不动 / 背景轻染薄荷绿，人物不动 / 恢复原背景。"
-            "末尾自动加上“，眼睛不要动”。仅输出 JSON {\"command\": \"...\"}。"
+            f"{eye_note}仅输出 JSON {{\"command\": \"...\"}}。"
         )
         try:
-            model = CLOUD_MODELS[provider]
-            if provider == "openai":
-                body, _ = _post("responses", {
-                    "model": model, "store": False, "max_output_tokens": 120,
-                    "instructions": sys_prompt, "input": text,
-                    "text": {"format": {"type": "json_schema", "name": "edit_cmd", "strict": True, "schema": schema}},
-                })
-                parts = [p["text"] for m in body.get("output", []) if m.get("type") == "message"
-                         for p in m.get("content", []) if p.get("type") == "output_text"]
-                raw = parts[0] if parts else ""
-            elif provider == "deepseek":
-                body, _ = post_text("deepseek", "chat/completions", {
-                    "model": model, "max_tokens": 120, "response_format": {"type": "json_object"},
-                    "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}],
-                })
-                raw = body["choices"][0]["message"]["content"]
+            if provider == "qwen" and self.models is not None:
+                import torch
+                from .text_models import local_model
+
+                if "qwen" not in self._qwen_cache:
+                    self._qwen_cache["qwen"] = local_model(self.models, "cuda" if torch.cuda.is_available() else "cpu")
+                tok, q_model = self._qwen_cache["qwen"]
+                device = str(next(q_model.parameters()).device)
+                rendered = tok.apply_chat_template(
+                    [{"role": "user", "content": sys_prompt + "\n用户原话：" + text}],
+                    tokenize=False, enable_thinking=False, add_generation_prompt=True,
+                )
+                inputs = tok([rendered], return_tensors="pt").to(device)
+                with torch.inference_mode():
+                    out = q_model.generate(**inputs, max_new_tokens=96, do_sample=False, pad_token_id=tok.eos_token_id)
+                raw = tok.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
             else:
-                body, _ = post_text("gemini", "interactions", {
-                    "model": model, "store": False, "system_instruction": sys_prompt, "input": text,
-                    "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-                    "generation_config": {"thinking_level": "low", "max_output_tokens": 120},
-                })
-                parts = [c["text"] for s in body.get("steps", []) if s.get("type") == "model_output"
-                         for c in s.get("content", []) if c.get("type") == "text"]
-                raw = parts[0] if parts else ""
+                model = CLOUD_MODELS[provider]
+                if provider == "openai":
+                    body, _ = _post("responses", {
+                        "model": model, "store": False, "reasoning": {"effort": "low"}, "max_output_tokens": 1024,
+                        "instructions": sys_prompt, "input": text,
+                        "text": {"format": {"type": "json_schema", "name": "edit_cmd", "strict": True, "schema": schema}},
+                    })
+                    parts = [p["text"] for m in body.get("output", []) if m.get("type") == "message"
+                             for p in m.get("content", []) if p.get("type") == "output_text"]
+                    raw = parts[0] if parts else ""
+                elif provider == "deepseek":
+                    body, _ = post_text("deepseek", "chat/completions", {
+                        "model": model, "max_tokens": 1024, "response_format": {"type": "json_object"},
+                        "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}],
+                    })
+                    raw = body["choices"][0]["message"]["content"] or ""
+                else:
+                    body, _ = post_text("gemini", "interactions", {
+                        "model": model, "store": False, "system_instruction": sys_prompt, "input": text,
+                        "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
+                        "generation_config": {"thinking_level": "low", "max_output_tokens": 1024},
+                    })
+                    parts = [c["text"] for s in body.get("steps", []) if s.get("type") == "model_output"
+                             for c in s.get("content", []) if c.get("type") == "text"]
+                    raw = parts[0] if parts else ""
             parsed = _extract_json_object(raw)
             cmd = str(parsed.get("command", "")).strip() if parsed else ""
+            if cmd and eyes_protected and "眼睛" not in cmd:
+                cmd = f"{cmd}，眼睛不要动"
             if cmd:
                 compile_request(cmd, 0)
                 return cmd

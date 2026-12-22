@@ -292,7 +292,7 @@ def _llm_generate_bubbles(adviser: str, mode: str, context_summary: dict,
         if adviser == "openai":
             body, _ = _post("responses", {
                 "model": model, "store": False, "reasoning": {"effort": "low"},
-                "max_output_tokens": 450, "instructions": prompt, "input": user_payload,
+                "max_output_tokens": 2048, "instructions": prompt, "input": user_payload,
                 "text": {"format": {"type": "json_schema", "name": "suggestions", "strict": True, "schema": SUGGEST_SCHEMA}},
             })
             parts = [p["text"] for m in body.get("output", []) if m.get("type") == "message"
@@ -300,15 +300,15 @@ def _llm_generate_bubbles(adviser: str, mode: str, context_summary: dict,
             raw = parts[0] if parts else ""
         elif adviser == "deepseek":
             body, _ = post_text("deepseek", "chat/completions", {
-                "model": model, "max_tokens": 450, "response_format": {"type": "json_object"},
+                "model": model, "max_tokens": 2048, "response_format": {"type": "json_object"},
                 "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": user_payload}],
             })
-            raw = body["choices"][0]["message"]["content"]
+            raw = body["choices"][0]["message"]["content"] or ""
         else:
             body, _ = post_text("gemini", "interactions", {
                 "model": model, "store": False, "system_instruction": prompt, "input": user_payload,
                 "response_format": {"type": "text", "mime_type": "application/json", "schema": SUGGEST_SCHEMA},
-                "generation_config": {"thinking_level": "low", "max_output_tokens": 450},
+                "generation_config": {"thinking_level": "low", "max_output_tokens": 2048},
             })
             parts = [c["text"] for s in body.get("steps", []) if s.get("type") == "model_output"
                      for c in s.get("content", []) if c.get("type") == "text"]

@@ -1,22 +1,35 @@
-// 取景输入管理：按需相机取流、自拍镜像显示与离屏无镜像定格、文件选择、拖拽与剪贴板粘贴
+// 取景输入管理：按需相机取流、自拍镜像显示与离屏无镜像定格、文件选择、拖拽、剪贴板粘贴与纸上水色渐变过渡
 
 export function createCameraController({ videoEl, canvasEl, makeRenderer, onStatus, onFrameReady }) {
   const W = canvasEl.width;
   const H = canvasEl.height;
-  const ctx = canvasEl.getContext("2d");
+  const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
   const workCanvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
   const render = makeRenderer(W, H);
+  const blendBuf = new ImageData(W, H);
 
   let stream = null;
   let requesting = false;
   let epoch = 0;
   let frameCallback = null;
   let animation = null;
+  let fadeRaf = null;
   let rawPixels = null;
   let originalBlob = null;
   let sourceKind = "empty"; // "camera" | "photo" | "sample" | "placeholder"
   let previewParams = null;
+  let hasPaintedOnce = false;
+
+  const reducedMotion = () =>
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+  function cancelFade() {
+    if (fadeRaf !== null) {
+      cancelAnimationFrame(fadeRaf);
+      fadeRaf = null;
+    }
+  }
 
   function cropToPreview(imgSource, srcW, srcH, mirror) {
     const k = Math.max(W / srcW, H / srcH);
@@ -28,20 +41,56 @@ export function createCameraController({ videoEl, canvasEl, makeRenderer, onStat
     return workCtx.getImageData(0, 0, W, H);
   }
 
-  function redraw() {
-    if (!rawPixels) return;
-    const styled = render(rawPixels, previewParams);
-    ctx.putImageData(styled, 0, 0);
+  function paintBlended(fromData, toData, alpha) {
+    const dst = blendBuf.data;
+    const inv = 1 - alpha;
+    for (let i = 0; i < dst.length; i += 4) {
+      dst[i] = fromData[i] * inv + toData[i] * alpha;
+      dst[i + 1] = fromData[i + 1] * inv + toData[i + 1] * alpha;
+      dst[i + 2] = fromData[i + 2] * inv + toData[i + 2] * alpha;
+      dst[i + 3] = 255;
+    }
+    ctx.putImageData(blendBuf, 0, 0);
   }
 
-  function setPreviewParams(params) {
+  function redraw({ transition = false } = {}) {
+    if (!rawPixels) return;
+    cancelFade();
+    const styled = render(rawPixels, previewParams);
+    if (!transition || !hasPaintedOnce || stream || reducedMotion()) {
+      ctx.putImageData(styled, 0, 0);
+      hasPaintedOnce = true;
+      return;
+    }
+    // 拷贝旧帧与目标帧，首拍同步推进 24% 确保即时可见反馈，随后平滑水色过渡至 100%
+    const fromCopy = new Uint8ClampedArray(ctx.getImageData(0, 0, W, H).data);
+    const toCopy = new Uint8ClampedArray(styled.data);
+    paintBlended(fromCopy, toCopy, 0.24);
+    const start = performance.now();
+    const duration = 210;
+    const step = now => {
+      const rawT = Math.min(1, (now - start) / duration);
+      const eased = 0.24 + 0.76 * (1 - (1 - rawT) ** 3);
+      if (rawT >= 1) {
+        fadeRaf = null;
+        ctx.putImageData(new ImageData(toCopy, W, H), 0, 0);
+        return;
+      }
+      paintBlended(fromCopy, toCopy, eased);
+      fadeRaf = requestAnimationFrame(step);
+    };
+    fadeRaf = requestAnimationFrame(step);
+  }
+
+  function setPreviewParams(params, { transition = true } = {}) {
     previewParams = params;
-    redraw();
+    redraw({ transition });
   }
 
   function stopStream() {
     ++epoch;
     requesting = false;
+    cancelFade();
     if (frameCallback !== null && videoEl.cancelVideoFrameCallback) {
       videoEl.cancelVideoFrameCallback(frameCallback);
     }
@@ -69,7 +118,7 @@ export function createCameraController({ videoEl, canvasEl, makeRenderer, onStat
         rawPixels = cropToPreview(bitmap, bitmap.width, bitmap.height, false);
         originalBlob = blob;
         sourceKind = kind;
-        redraw();
+        redraw({ transition: true });
         onFrameReady?.({ kind, live: false, canPaint: true });
         return true;
       } finally {
@@ -101,7 +150,7 @@ export function createCameraController({ videoEl, canvasEl, makeRenderer, onStat
     rawPixels = workCtx.getImageData(0, 0, W, H);
     originalBlob = null;
     sourceKind = "placeholder";
-    redraw();
+    redraw({ transition: false });
     onFrameReady?.({ kind: "placeholder", live: false, canPaint: false });
   }
 
@@ -147,7 +196,7 @@ export function createCameraController({ videoEl, canvasEl, makeRenderer, onStat
           const first = lastTime < 0;
           lastTime = videoEl.currentTime;
           rawPixels = cropToPreview(videoEl, videoEl.videoWidth, videoEl.videoHeight, true);
-          redraw();
+          redraw({ transition: false });
           if (first) {
             requesting = false;
             onStatus?.({ clear: true });
@@ -185,11 +234,10 @@ export function createCameraController({ videoEl, canvasEl, makeRenderer, onStat
       const blob = await new Promise(resolve => rawCanvas.toBlob(resolve, "image/png"));
       if (blob) {
         originalBlob = blob;
-        // 定格后保留画面静态帧，释放摄像头硬件轨道
         rawPixels = cropToPreview(rawCanvas, rawCanvas.width, rawCanvas.height, false);
         stopStream();
         sourceKind = "photo";
-        redraw();
+        redraw({ transition: false });
         onFrameReady?.({ kind: "photo", live: false, canPaint: true });
         return blob;
       }

@@ -22,7 +22,7 @@ from .atelier import Atelier, _compose_custom_initial
 from .commands import compile_request
 from .decisions import MODELS as DECISIONS
 from .intent import fields, read_intent
-from .language import configured
+from .language import configured, load_local_env
 from .planning import Refusal
 from .suggestions import build_suggestions
 from .text_models import MODELS as ENCODERS, QWEN
@@ -110,6 +110,7 @@ def error(status: int, reason: str, message: str) -> JSONResponse:
 
 
 def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 8765, serve_web: bool = False) -> FastAPI:
+    load_local_env()
     app = FastAPI(title="纸上 · 单人画室", version="1", docs_url=None, redoc_url=None)
     atelier = Atelier(workshop, models=models)
     busy = Lock()

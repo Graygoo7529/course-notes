@@ -3,10 +3,12 @@
 from dataclasses import asdict, dataclass
 import json
 import os
+from pathlib import Path
 import re
+import socket
 from time import perf_counter
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request as HTTPRequest, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request as HTTPRequest, build_opener
 
 from .art import LOOKS, PIGMENTS, TERMS
 from .commands import HAIR_LOOKS, KEEP, ConstraintError, Request, compile_request, normalize_numbers
@@ -96,6 +98,43 @@ SERVICES = {
 }
 
 
+DEFAULT_LOCAL_PROXY = "http://127.0.0.1:7897"
+
+
+def load_local_env(env_path: Path | None = None) -> None:
+    """按需从项目根目录 .env 载入未在进程环境中显式指定的凭据与代理变量。"""
+    target = env_path or (Path(__file__).resolve().parents[2] / ".env")
+    if not target.is_file():
+        return
+    for raw_line in target.read_text(encoding="utf-8-sig").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        key = k.strip()
+        val = v.strip().strip("'\"")
+        if key and val:
+            os.environ.setdefault(key, val)
+
+
+def _proxy_handler_for(provider: str) -> ProxyHandler | None:
+    if provider == "deepseek":
+        return ProxyHandler({})
+    proxy = (
+        os.getenv("HTTPS_PROXY")
+        or os.getenv("HTTP_PROXY")
+        or os.getenv("https_proxy")
+        or os.getenv("http_proxy")
+    )
+    if proxy:
+        return ProxyHandler({"http": proxy, "https": proxy})
+    try:
+        with socket.create_connection(("127.0.0.1", 7897), timeout=0.25):
+            return ProxyHandler({"http": DEFAULT_LOCAL_PROXY, "https": DEFAULT_LOCAL_PROXY})
+    except OSError:
+        return None
+
+
 def configured(provider: str) -> bool:
     key = os.getenv(KEYS[provider], "").strip()
     return bool(key) and not key.startswith("[REDACTED")
@@ -117,9 +156,11 @@ def post_text(provider: str, endpoint: str, payload: dict) -> tuple[dict, float]
     else:
         headers["Authorization"] = "Bearer " + key
     request = HTTPRequest(base + endpoint, json.dumps(payload, ensure_ascii=False).encode(), headers)
+    proxy_handler = _proxy_handler_for(provider)
+    opener = build_opener(proxy_handler, _NoRedirect) if proxy_handler is not None else build_opener(_NoRedirect)
     start = perf_counter()
     try:
-        with build_opener(_NoRedirect).open(request, timeout=90 if endpoint == "interactions" else 40) as response:
+        with opener.open(request, timeout=90 if endpoint in ("interactions", "chat/completions") else 55) as response:
             body = json.load(response)
     except HTTPError as exc:
         raise RuntimeError(f"{endpoint} 请求失败：HTTP {exc.code}") from None

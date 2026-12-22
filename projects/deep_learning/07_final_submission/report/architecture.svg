@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="885" viewBox="0 0 1600 885" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1155" viewBox="0 0 1600 1155" role="img" aria-labelledby="title desc">
   <title id="title">从人像生成到分层编辑的计算图</title>
-  <desc id="desc">配对生成器给出全脸初稿。语言与人脸锚点决定局部目标，结构场引导正向落笔。保留笔层和扩散精修是不同输出。已有位图可另行估计笔层；高光只需改变材质。核验针对被要求改变和被要求保持的量。</desc>
+  <desc id="desc">三种媒介共享照片条件生成器和扩散底座，分别构造灰度排线、连续颜料场或分区色块，选择对应的低秩适配器。语言提案与独立读句只决定待确认的设计。预测新侧发和学习短笔仅在素描上验证。已有作品可以分别编辑几何和材质。</desc>
   <defs>
     <style>
       text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:31px;fill:#172334;text-anchor:middle}
@@ -15,30 +15,57 @@
     </style>
     <marker id="end" markerWidth="5" markerHeight="5" refX="4.7" refY="2.5" orient="auto"><path d="M0 0 5 2.5 0 5Z" fill="#263e52"/></marker>
   </defs>
-  <rect width="1600" height="885" fill="white"/>
-  <text x="20" y="46" class="h">(a) 全脸生成</text>
+  <rect width="1600" height="1155" fill="white"/>
+  <text x="20" y="46" class="h">(a) 共享结构与媒介起稿</text>
   <rect x="574" y="21" width="33" height="24" class="learn"/><text x="706" y="44" class="s">自训或适配</text>
   <rect x="826" y="21" width="33" height="24" class="rep"/><text x="953" y="44" class="s">显式表示</text>
   <rect x="1067" y="21" width="33" height="24" class="op"/><text x="1208" y="44" class="s">输入或算子</text>
   <path d="M1340 34h73" class="opt"/><text x="1507" y="44" class="s">可选分支</text>
-  <rect x="20" y="90" width="174" height="86" class="op"/><text x="107" y="144">照片 X</text>
-  <path class="a" d="M194 133H246"/>
-  <rect x="250" y="90" width="218" height="86" class="learn"/><text x="359" y="144">cGAN 的 G</text>
-  <path class="a" d="M468 133H519"/>
-  <rect x="523" y="90" width="190" height="86" class="rep"/><text x="618" y="144">结构稿 S</text>
-  <path class="a" d="M713 133H766"/>
-  <rect x="770" y="90" width="241" height="86" class="op"/><text x="890" y="127">媒介起稿</text><text x="890" y="160" class="s">灰稿时 J = S</text>
-  <path d="M1011 133H1066" class="a"/>
-  <rect x="1070" y="90" width="243" height="86" class="learn"/><text x="1192" y="127">SD + LoRA</text><text x="1192" y="160" class="s">图生图精修</text>
-  <path class="a" d="M1313 133H1366"/>
-  <rect x="1370" y="90" width="210" height="86" class="rep"/><text x="1475" y="144">人像底稿</text>
-  <path d="M107 176v50h141" class="opt"/>
-  <text x="546" y="236" class="s">19 类解析 + 媒介、色板与纹理条件</text>
-  <path d="M822 226h68v-47" class="opt"/>
+  <text x="85" y="133">原话 T</text>
+  <path d="M150 122h38v-29h52" class="opt"/><path d="M188 122v32h52" class="opt"/>
+  <text x="415" y="103">LLM 提出画法</text>
+  <text x="415" y="164">Decisions 独立读句</text>
+  <path d="M592 93h43v29h53" class="opt"/><path d="M592 154h43v-32" fill="none" stroke="#263e52" stroke-width="3" stroke-dasharray="10 7"/>
+  <rect x="692" y="81" width="318" height="82" class="op"/>
+  <text x="851" y="132">约束检查与用户确认</text>
+  <path class="a" d="M1010 122h53"/>
+  <rect x="1067" y="81" width="513" height="82" class="rep"/>
+  <text x="1324" y="132">设计 d：媒介、色板、纹理与明暗</text>
+  <path class="a" d="M1152 163v34H749v40"/>
+  <path class="a" d="M1152 197v40"/>
+  <text x="140" y="213" class="s">照片 X</text>
+  <path d="M140 217v20" class="a"/>
+  <rect x="20" y="241" width="240" height="90" class="learn"/>
+  <text x="140" y="279">配对生成器 G</text><text x="140" y="314" class="s">CUHK 照片与素描</text>
+  <rect x="20" y="377" width="240" height="90" class="op"/>
+  <text x="140" y="414">照片解析器 P</text><text x="140" y="450" class="s">冻结 · 19 类</text>
+  <path d="M88 204H7v150h133v19" class="opt"/>
+  <path d="M193 204h220v33" class="opt"/>
+  <path class="a" d="M260 286h49"/><path class="opt" d="M260 422h49"/>
+  <rect x="313" y="241" width="201" height="226" class="rep"/>
+  <text x="414" y="296">原结构 S</text><text x="414" y="362" class="s">原照色彩 X</text><text x="414" y="432">语义图 M</text>
+  <path class="a" d="M514 354h69"/>
+  <rect x="587" y="241" width="323" height="226" class="op"/>
+  <text x="749" y="289">素描：灰度与排线</text>
+  <text x="749" y="365">水彩：连续颜料场</text>
+  <text x="749" y="441">漫画：色块与底纹</text>
+  <path class="rule" d="M587 316H910M587 392H910"/>
+  <path class="a" d="M910 354h65"/>
+  <text x="943" y="333" class="s">J</text>
+  <rect x="979" y="241" width="368" height="226" class="learn"/>
+  <text x="1163" y="284">按媒介选择 LoRA</text>
+  <text x="1163" y="326" class="s">FS2K / 水彩 / 漫画</text>
+  <path class="a" d="M1163 344v34"/>
+  <text x="1163" y="415">共享 SD 1.5 底座</text>
+  <text x="1163" y="450" class="s">冻结 · 图生图精修</text>
+  <path class="a" d="M1347 354h41"/>
+  <rect x="1392" y="306" width="188" height="96" class="rep"/><text x="1486" y="365">人像底稿</text>
+  <text x="800" y="510" class="s">灰度融合基准直接以 S 起稿，使用 CUHK 适配器；彩色分支复用 S，不另训结构生成器。</text>
+  <g transform="translate(0 270)">
   <path class="rule" d="M20 268H1580"/>
-  <text x="20" y="315" class="h">(b) 条件设计与落笔</text>
-  <path class="a" d="M1475 176v113H580v69"/>
-  <text x="987" y="328" class="s">当前素描与空间锚点</text>
+  <text x="20" y="315" class="h">(b) 侧发结构学习 · 素描</text>
+  <path class="a" d="M1486 132V289H580v69"/>
+  <text x="987" y="328" class="s">仅取素描底稿，结合照片空间锚点</text>
   <rect x="20" y="363" width="150" height="95" class="op"/><text x="95" y="421">指令 T</text>
   <path class="a" d="M170 410h43"/>
   <rect x="217" y="363" width="205" height="95" class="rep"/><text x="320" y="403">设计因子 p</text><text x="320" y="440" class="s">长度、卷度等</text>
@@ -60,7 +87,7 @@
   <path class="rule" d="M20 597H1580"/>
   <text x="20" y="649" class="h">(c) 已有作品上的独立操作</text>
   <text x="766" y="648" class="s">操作对象</text><text x="1143" y="648" class="s">变化量</text><text x="1447" y="648" class="s">保持量</text>
-  <text x="114" y="723">已有位图</text><path class="opt" d="M216 713h46"/>
+  <text x="114" y="723">灰度图块</text><path class="opt" d="M216 713h46"/>
   <rect x="266" y="678" width="305" height="69" class="learn"/><text x="418" y="724">StrokeNet + 拟合</text>
   <path class="opt" d="M571 713h46"/>
   <rect x="621" y="678" width="290" height="69" class="rep"/><text x="766" y="724">估计或原生笔层</text>
@@ -72,4 +99,5 @@
   <rect x="621" y="786" width="290" height="69" class="rep"/><text x="766" y="832">发束材质层</text>
   <path class="a" d="M911 821h67"/>
   <text x="1143" y="831">局部反光强度</text><text x="1447" y="831">轮廓、笔层</text>
+  </g>
 </svg>

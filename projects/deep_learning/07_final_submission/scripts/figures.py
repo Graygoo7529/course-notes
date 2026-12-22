@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 import math
 from pathlib import Path
+import re
 from shutil import copyfile
 from statistics import mean
 
@@ -31,14 +32,18 @@ def read(path: Path, expected: str | None = None) -> Image.Image:
 
 
 def grid(target: Path, labels: list[str], rows: list[list[Image.Image]], *,
-         second_labels: list[str] | None = None, row_labels: list[str] | None = None) -> None:
+         second_labels: list[str] | None = None, row_labels: list[str] | None = None,
+         subtitles: list[str] | None = None) -> None:
     w, h = rows[0][0].size
     gap = 8
     size = min(36, w // 7)
+    if subtitles and (len(subtitles) != len(labels) or second_labels):
+        raise ValueError("副标题须与单行列标题逐列配对")
     header = round(size * 1.7)
     headers = 2 if second_labels else 1
     margin = 0 if not row_labels else round(max(font(size).getlength(s) for s in row_labels)) + gap
-    canvas = Image.new("RGB", (margin + len(labels)*(w+gap) + gap, headers*header + len(rows)*(h+gap)), "white")
+    extra = size + gap if subtitles else 0
+    canvas = Image.new("RGB", (margin + len(labels)*(w+gap) + gap, headers*header + extra + len(rows)*(h+gap)), "white")
     d = ImageDraw.Draw(canvas)
     y = 0
     for j, row in enumerate(rows):
@@ -51,6 +56,14 @@ def grid(target: Path, labels: list[str], rows: list[list[Image.Image]], *,
                     raise ValueError(f"{target.name} 列标题过长：{label}")
                 d.text((x + w // 2, y + header // 2), label, font=font(size), anchor="mm", fill=INK)
             y += header
+            if j == 0 and subtitles:
+                subfont = font(round(.9*size))
+                for i, caption in enumerate(subtitles):
+                    if subfont.getlength(caption) > w:
+                        raise ValueError(f"{target.name} 列副标题过长：{caption}")
+                    x = margin + gap + i*(w+gap) + w//2
+                    d.text((x, y+size//3), caption, font=subfont, anchor="mm", fill="#40566b")
+                y += extra
         if row_labels:
             d.text((margin // 2, y + h // 2), row_labels[j], font=font(size), anchor="mm", fill=INK)
         for i, im in enumerate(row):
@@ -189,12 +202,12 @@ def comparisons(root: Path, figures: Path, demo: Path, ids: list[str]) -> None:
         saved.mkdir()
         for file in ("photo.png", "gan.png", "gan_binary.png", "gan.svg"):
             copyfile(folder / file, saved / file)
-    grid(figures / "07-test.png", labels, examples)
-    paired_effects(primary, common, figures / "08-paired.png")
+    grid(figures / "08-test.png", labels, examples)
+    paired_effects(primary, common, figures / "09-paired.png")
     case = images(worst)
-    grid(figures / "09-diagnostic.png", ["输入", "画师", "cGAN", "融合 .35", "融合 .60"],
+    grid(figures / "10-diagnostic.png", ["输入", "画师", "cGAN", "融合 .35", "融合 .60"],
          [[case[i] for i in (0, 1, 4, 7, 8)]])
-    grid(figures / "10-vector.png", ["原照片", "cGAN", "二值线稿", "SVG 渲染"], vectors)
+    grid(figures / "11-vector.png", ["原照片", "cGAN", "二值线稿", "SVG 渲染"], vectors)
 
 
 def work_trace(outputs: Path, target: Path) -> None:
@@ -278,7 +291,7 @@ def sidehair(exps: Path, figures: Path, person: str) -> None:
                 y = round((y-45)*1.5)
                 line.line((0, y, 23, y), color, 5)
                 line.line((201, y, 224, y), color, 5)
-    grid(figures / "12-onset.png", ["直发", "轻微波浪", "全段波浪", "耳下起弯"],
+    grid(figures / "15-onset.png", ["直发", "轻微波浪", "全段波浪", "耳下起弯"],
          [list(r) for r in zip(*crops)], row_labels=["草稿", "成图"])
     negation = []
     for folder in ("learned-19", "learned-qwen-19"):
@@ -296,12 +309,86 @@ def sidehair(exps: Path, figures: Path, person: str) -> None:
             for k in ("straight", "wave", "late"):
                 draft, thin = [read(root / f"{k}-{suffix}.png") for suffix in ("draft", "thin")]
                 rows.append([field_view(inputs[k], base), draft, thin, results[k]])
-            grid(figures / "04-field.png", ["预测场", "原宽草稿", "改宽草稿", "原宽稿精修"], rows,
+            grid(figures / "05-field.png", ["预测场", "原宽草稿", "改宽草稿", "原宽稿精修"], rows,
                  row_labels=["直发", "全卷", "耳下卷"])
         negation.append([results["straight"], field_view(inputs["negated"], base),
                          results["negated"], results["wave"]])
-    grid(figures / "13-negation.png", ["直发参照", "否定句预测场", "否定句成图", "波浪参照"], negation,
+    grid(figures / "16-negation.png", ["直发参照", "否定句预测场", "否定句成图", "波浪参照"], negation,
          row_labels=["BGE", "Qwen"])
+
+
+def media_study(exps: Path, figures: Path, person: str) -> None:
+    """同一人物的组合设计与单项纹理对照。每列的起稿和成图来自同一次试画。"""
+    portraits = exps.parent / "m345-val"
+    inputs = json.loads((portraits / "run.json").read_bytes())
+    frame = next(r for r in inputs["subjects"] if r["id"] == person)
+    root = exps / "23-val"
+    report = json.loads((root / "report.json").read_bytes())
+    cases = {r["key"]: r for r in report["rows"] if r["frame"] == person}
+
+    def pair(key: str) -> tuple[Image.Image, Image.Image]:
+        item = cases[key]
+        folder = root / person / key
+        source = json.loads((folder / "project.json").read_bytes())["source"]
+        if (item["filtered"] or source["frame_id"] != person or source["split"] != "val"
+                or source["photo_sha256"] != frame["photo_sha256"]
+                or source["generator_sha256"] != inputs["weights"]["gan"][1]
+                or source["parser_sha256"] != inputs["parser_sha256"]
+                or source["seed"] != 42 or source["strength"] != 0.60):
+            raise ValueError(f"跨媒介示例与登记输入或生成条件不符：{key}")
+        return read(folder / "initial.png", item["initial"]), read(folder / "base.png", item["final"])
+
+    photo, draft = [read(portraits / person / f"{key}.png", frame["rgb_sha256"][key])
+                    for key in ("Photo", "gan")]
+    looks = ("look-1", "look-3", "look-4", "look-5", "look-6")
+    initial, final = zip(*(pair(k) for k in looks), strict=True)
+    grid(figures / "02-media.png", ["原照 / 结构稿", *[cases[k]["text"] for k in looks]],
+         [[photo, *initial], [draft, *final]], subtitles=["共享输入", "炭粉颗粒", "飞白", "湿画晕染", "网点底", "放射底"])
+
+    rows = []
+    for a, b, left in (("ink", "grain", 92), ("wet", "dry", 0), ("poster", "rays", 0)):
+        ja, ia = pair(a)
+        jb, ib = pair(b)
+        box = (left, 0, left+200, 175)
+        rows.append([im.crop(box).resize((400, 350), Image.Resampling.NEAREST) for im in (ja, jb, ia, ib)])
+    grid(figures / "14-texture.png", ["起稿 A", "起稿 B", "成图 A", "成图 B"], rows,
+         row_labels=["排线 / 炭粉", "湿画 / 飞白", "网点 / 放射"])
+
+
+def proposals(exps: Path, target: Path) -> None:
+    """展示设计示范中的全部 OpenAI 提案，过滤格保留位置，不能改用其他顾问的图。"""
+    root = exps / "25-art"
+    report = json.loads((root / "report.json").read_bytes())
+    records = {(r["frame"], r["text"]): r for r in report["rows"] if r["provider"] == "openai"}
+    captions = {
+        "我想要一张像秋天傍晚一样安静的画，有一点怀旧，不要太鲜艳，最好让人第一眼看到的是人物，而不是背景。": "秋日晚景",
+        "清晨的海面还有寒意": "清晨海面",
+        "壁炉旁的火焰照暖了画面": "壁炉暖光",
+        "像月光下结冰的湖": "月下冰湖",
+        "夜幕下闪亮的赛博都市": "赛博都市",
+        "想起竹林深处的凉意": "竹林凉意",
+    }
+    rows = []
+    for person in ("f1-014-01", "m-061-01"):
+        row = []
+        for text in captions:
+            r = records[person, text]
+            if r["filtered"]:
+                im = Image.new("RGB", (384, 480), "#f1f3f6")
+                ImageDraw.Draw(im).text((192, 240), "已过滤", font=font(38), anchor="mm", fill=INK)
+            else:
+                if not re.fullmatch(r"work-\d{3}", r["trial"]):
+                    raise ValueError("未知的设计示例目录")
+                im = read(root / r["trial"] / "base.png", r["sha256"])
+            row.append(im)
+        rows.append(row)
+    # 标出实际执行的画种和色板，即使扩散过滤也保留提案。
+    designs = []
+    for text in captions:
+        fields = records["f1-014-01", text]["command"].split("，")
+        palette = next(v for v in fields if "配" in v)
+        designs.append(f"{fields[0]} · {palette}")
+    grid(target, list(captions.values()), rows, subtitles=designs)
 
 
 def appearance(exps: Path, figures: Path, person: str) -> None:
@@ -313,7 +400,7 @@ def appearance(exps: Path, figures: Path, person: str) -> None:
             source = json.loads((folder / "project.json").read_bytes())
             row.extend([read(folder / "initial.png"), read(folder / "base.png", source["versions"][0]["pixels"])])
         rows.append(row)
-    grid(figures / "11-palette.png", ["暖色起稿", "暖色成图", "冷色起稿", "冷色成图"], rows,
+    grid(figures / "13-palette.png", ["暖色起稿", "暖色成图", "冷色起稿", "冷色成图"], rows,
          row_labels=["水彩", "漫画"])
     rows = []
     for style in ("pencil", "watercolor", "comic"):
@@ -328,7 +415,7 @@ def appearance(exps: Path, figures: Path, person: str) -> None:
             raise ValueError("高光并非单向提亮")
         row = [base, added, read(folder / "depth.png"), shine, diff.point(lambda p: min(255, 3*p))]
         rows.append([im.crop((0, 0, 384, 208)) for im in row])
-    grid(figures / "14-shine.png", ["原画", "追加 20 笔", "明暗层次", "只加高光", "高光差 ×3"], rows,
+    grid(figures / "17-shine.png", ["原画", "追加 20 笔", "明暗层次", "只加高光", "高光差 ×3"], rows,
          row_labels=["素描", "水彩", "漫画"])
 
 
@@ -353,17 +440,19 @@ def studio(exps: Path, figures: Path, demo: Path) -> None:
         for stage in ("normal", "gentle", "narrow", "fused"):
             images.append(read(eyes / person / f"{seed}-{stage}.png", stats[person, seed][stage]["sha256"]))
         strips.append([image.crop((32, 155, 352, 327)) for image in images])
-    grid(figures / "17-eyes.png", ["起稿", "普通 .60", "轻稿 .45", "窄窗", "宽带补细节"], strips)
+    grid(figures / "20-eyes.png", ["起稿", "普通 .60", "轻稿 .45", "窄窗", "宽带补细节"], strips)
     paper = exps / "26-paper-val/m-061-01"
     images = [read(exps / "23-val/m-061-01/poster/initial.png")]
     images.extend(read(paper / f"{key}.png") for key in ("base", "review", "v1", "v2"))
-    grid(figures / "18-paper.png", ["网点起稿", "成图 V0", "范围核对", "原范围试画", "含候选试画"], [images])
+    grid(figures / "21-paper.png", ["网点起稿", "成图 V0", "范围核对", "原范围试画", "含候选试画"], [images])
     person = "m-024-01"
     teaser(exps, figures / "01-teaser.png", person)
+    media_study(exps, figures, person)
+    proposals(exps, figures / "12-proposals.png")
     sidehair(exps, figures, person)
     appearance(exps, figures, person)
-    decomposition(exps.parent, figures / "15-tone.png")
-    work_trace(exps.parent, figures / "16-trace.png")
+    decomposition(exps.parent, figures / "18-tone.png")
+    work_trace(exps.parent, figures / "19-trace.png")
     copyfile(exps / "26-rehearsal.html", demo / "refinement.html")
 
 
@@ -371,12 +460,12 @@ def render(out: Path, base: Path, exps: Path, ids: list[str]) -> None:
     figures = out / "report/figures"
     figures.mkdir()
     preview = read(base / "cuhk_preview.png")
-    grid(figures / "05-data.png", ["原照片", "配对输入", "画师原图", "监督目标"], [
+    grid(figures / "06-data.png", ["原照片", "配对输入", "画师原图", "监督目标"], [
         [preview.crop((x, y, x+256, y+256)) for x in range(0, 1024, 256)] for y in (22, 300)
     ])
-    diagram(out / "report/architecture.svg", figures / "02-architecture.png")
-    diagram(out / "report/fusion.svg", figures / "03-fusion.png")
-    curves(base / "repro-21", figures / "06-training.png")
+    diagram(out / "report/architecture.svg", figures / "03-architecture.png")
+    diagram(out / "report/fusion.svg", figures / "04-fusion.png")
+    curves(base / "repro-21", figures / "07-training.png")
     comparisons(base / "test-38", figures, out / "demo", ids)
     copyfile(base / "repro-21/val-report.html", out / "demo/validation.html")
     studio(exps, figures, out / "demo")

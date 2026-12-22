@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -6,7 +7,7 @@ from unittest.mock import patch
 
 from scripts import prepare
 from scripts.figures import selected_ids
-from scripts.verify import check_evidence, verify_files
+from scripts.verify import check_evidence, check_language, verify_files
 
 
 class SubmissionTests(unittest.TestCase):
@@ -46,11 +47,11 @@ class SubmissionTests(unittest.TestCase):
         main, refs = paper.split("## 参考文献")
         refs = refs.split("## 附录")[0]
         self.assertEqual(set(re.findall(r"\[(\d+)\]", main)), set(re.findall(r"^\[(\d+)\]", refs, re.M)))
-        for kind, count in (("图", 18), ("表", 19)):
+        for kind, count in (("图", 21), ("表", 19)):
             labels = re.findall(rf"^\*\*{kind} (\d+)　", main, re.M)
             self.assertEqual(labels, [str(n) for n in range(1, count + 1)])
         figures = re.findall(r"!\[.*?\]\(figures/(\d+)-.*?\.png\)", main)
-        self.assertEqual(figures, [f"{i:02d}" for i in range(1, 19)])
+        self.assertEqual(figures, [f"{i:02d}" for i in range(1, 22)])
         self.assertNotIn("镜框", main.split("## 2 相关工作")[0])
         prose = "".join(line for line in main.split("## 1 引言")[1].splitlines()
                         if not line.startswith(("#", "|", "!", "**", ">")))
@@ -78,6 +79,9 @@ class SubmissionTests(unittest.TestCase):
             check_evidence(out, ids["val"], ids["test"])
             paper = out / "report/报告.md"
             original = paper.read_text("utf-8")
+            paper.write_text(original.replace("−1.16 |", "+1.16 |"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "表 14"):
+                check_evidence(out, ids["val"], ids["test"])
             paper.write_text(original.replace("17.8%", "97.8%"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "表 12"):
                 check_evidence(out, ids["val"], ids["test"])
@@ -88,6 +92,24 @@ class SubmissionTests(unittest.TestCase):
                 stream.write(b"\n")
             with self.assertRaisesRegex(ValueError, "摘要不一致"):
                 check_evidence(out, ids["val"], ids["test"])
+
+    @unittest.skipUnless((prepare.PROJECTS["06"] / "outputs/experiments/25-art/report.json").exists(),
+                         "需要本机开发题和绘画存档")
+    def test_language_examples_match_proposals(self):
+        with TemporaryDirectory() as folder:
+            exps = Path(folder)
+            prepare.export_language(prepare.PROJECTS["06"] / "outputs/experiments", exps)
+            path = exps / "25-language.json"
+            data = json.loads(path.read_bytes())
+            self.assertEqual(set(data), {"adviser", "decision", "plans", "audit", "examples"})
+            self.assertFalse(any("reason" in row or "answer" in row for row in data["plans"]))
+            data["audit"].reverse()
+            path.write_text(json.dumps(data), encoding="utf-8")
+            check_language(exps)
+            data["examples"][0]["command"] = "替换画法"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "图 12"):
+                check_language(exps)
 
     def test_weight_registry(self):
         entries = (prepare.ROOT / "weights.sha256").read_text("ascii").splitlines()

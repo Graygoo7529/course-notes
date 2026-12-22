@@ -128,6 +128,7 @@ def check_evidence(root: Path, val: list[str], test: list[str]) -> None:
             f"{v['delta_foreground_span']:+.2f}（{v['pairs']}/{v['people']}）"
             for v in (group["initial"], group["prompt"], group["adapter"])]])
     compare(10, factors)
+    check_language(exps)
     check_design(exps, compare)
     check_strokes(exps, compare)
     rows = json.loads((exps / "26-band/report.json").read_bytes())["rows"]
@@ -147,7 +148,44 @@ def check_evidence(root: Path, val: list[str], test: list[str]) -> None:
     print("报告表 5 至 19 与源记录一致")
 
 
+def check_language(exps: Path) -> None:
+    """按原句连接两个独立任务。色板选择、整画设计和可否提案的口径不能互换。"""
+    data = json.loads((exps / "25-language.json").read_bytes())
+    require((data["adviser"], data["decision"]) == ("gpt-6.3-astra", "gpt-6-luna"), "文字实验模型不符")
+    plans = {r["text"]: r for r in data["plans"]}
+    audit = {r["text"]: r["opinion"] for r in data["audit"]}
+    require(len(data["plans"]) == len(plans) == 45 and len(data["audit"]) == len(audit) == 39
+            and set(audit) == {t for t, r in plans.items() if r["group"] != "change"}
+            and all(len(v) == 8 for v in audit.values()), "提案与独立读句题目不符")
+    groups = {k: [r for r in plans.values() if r["group"] == k] for k in ("mood", "required", "change", "stop")}
+    require([len(rows) for rows in groups.values()] == [18, 12, 6, 8], "开发题分母不符")
+    require(all(r["palette"] == r["expected"] for r in groups["mood"])
+            and all(r["design"] and r["expected"].items() <= r["design"].items() for r in groups["required"])
+            and sum(r["design"] == r["expected"] for r in groups["change"]) == 5
+            and all(r["clarify"] for r in groups["stop"]), "整画设计计分不符")
+    require(sum(audit[r["text"]]["scope"] == "提案" for r in groups["mood"] + groups["required"]) == 29
+            and sum(audit[r["text"]]["scope"] == "追问" for r in groups["stop"]) == 7, "独立读句计分不符")
+    examples = data["examples"]
+    texts = {r["text"] for r in examples}
+    require(len(examples) == 12 and len(texts) == 6 and texts <= plans.keys()
+            and {(r["text"], r["frame"]) for r in examples} == {(t, f) for t in texts for f in ("f1-014-01", "m-061-01")}
+            and sum(r["filtered"] for r in examples) == 3
+            and all(r["command"] == plans[r["text"]]["command"]
+                    and r["filtered"] == (r["sha256"] is None) for r in examples), "图 12 提案与成图不符")
+
+
 def check_design(exps: Path, compare) -> None:
+    media = json.loads((exps / "23-val/report.json").read_bytes())
+    looks = [r for r in media["rows"] if r["key"].startswith("look-")]
+    require(media["source"] == "val" and len(looks) == 152 and sum(not r["filtered"] for r in looks) == 131
+            and sum(r.get("can_draw", False) for r in looks) == 122, "八配方的出图与试画数不符")
+    focus = [r["focus"] for r in media["changes"].values() if "focus" in r]
+    require(len(focus) == 5 and [round(mean(col), 2) for col in zip(*focus, strict=True)] == [102.01, 93.53],
+            "突出人物的背景亮度对照不符")
+    for key, count, rho in (("grain", 6, .138), ("dry", 4, .189), ("rays", 5, .918)):
+        values = [v[key] for v in media["changes"].values() if key in v]
+        require(len(values) == count and round(mean(values), 3) == rho, f"图 14 纹理对照不符：{key}")
+
     study = json.loads((exps / "review-18/metrics.json").read_bytes())
     groups = []
     for group, n in (("previous", 4), ("other", 10)):
@@ -187,8 +225,13 @@ def check_design(exps: Path, compare) -> None:
     with (exps / "finish-1/cases.csv").open(encoding="utf-8-sig", newline="") as stream:
         cases = list(csv.DictReader(stream))
     materials = []
-    for key in ("add20", "light", "depth", "fullness", "shine"):
-        valid = [r for r in cases if r[key+"_area"]]
+    groups = [("add20", m) for m in ("pencil", "watercolor", "comic")]
+    groups.extend((key, "") for key in ("light", "depth", "fullness", "shine"))
+    for key, medium in groups:
+        valid = [r for r in cases if r[key+"_area"] and (not medium or r["medium"] == medium)]
+        if medium:
+            sign = -1 if medium == "pencil" else 1
+            require(all(sign*float(r["add20_signed"]) > 0 for r in valid), f"{medium} 追加笔画方向不符")
         area, mae, signed = (median(float(r[key+"_"+k]) for r in valid) for k in ("area", "mae", "signed"))
         materials.append([str(len(valid)), f"{area:.2f}%", f"{mae:.2f}", f"{signed:+.2f}".replace("-", "−")])
     compare(14, materials)

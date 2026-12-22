@@ -1,10 +1,10 @@
 # 07 · 深度学习应用期末交付
 
-本项目维护论文《面向连续编辑的人脸素描生成：从条件结构场到可重绘笔层》、制图、答辩与交付副本。算法仍在 [05](../05_final_face_sketch_synthesis/README.md) 和 [06](../06_controllable_portrait_studio/README.md) 开发。第 5 节的独立测试已完成：38 人、608 次尝试，578 张有效，30 次过滤。第 6–8 节分别呈现设计、笔层与失效分析，均不是新的独立测试。`local/rehearsal` 和 `local/test-38` 保留旧稿；作者复核、前端和真机待交接。
+本项目维护论文《面向连续编辑的人脸素描生成：从条件结构场到可重绘笔层》、制图、答辩与交付副本。算法仍在 [05](../05_final_face_sketch_synthesis/README.md) 和 [06](../06_controllable_portrait_studio/README.md) 开发。第 5 节的独立测试已完成：38 人、608 次尝试，578 张有效，30 次过滤。第 6–8 节分别呈现设计、笔层与失效分析，均不是新的独立测试。`local/paper-v3` 保留上版；作者复核、前端和真机待交接。
 
 | 想做什么 | 入口 |
 |---|---|
-| 读论文 | [全文](report/报告.md) · [计算图](report/architecture.svg) · [三项训练任务](report/fusion.svg) · [图表与记录](#图表与记录) |
+| 读论文 | [全文](report/报告.md) · [跨媒介计算图](report/architecture.svg) · [三项训练任务](report/fusion.svg) · [语言提案与读句](report/报告.md#61-语言提案与独立读句) · [图表与记录](#图表与记录) |
 | 查独立测试 | [冻结协议](guides/独立测试协议.md) · [执行记录与可用集](../05_final_face_sketch_synthesis/docs/09-冻结方案与独立测试.md) · [文件摘要](test-38.sha256) |
 | 复现算法 | [05 配对训练与生成](guides/05.md) · [06 可控绘画实验](guides/06.md) · [数据与预处理](guides/数据与预处理.md) |
 | 查资产 | [权重、外部来源与许可](guides/权重与许可.md) · [17 份登记自训权重](weights.sha256) |
@@ -25,11 +25,11 @@ uv run --locked python -m scripts.prepare code-only
 uv run --locked python local/code-only/verify.py
 
 # 有本地实验资产且有权处理相应人像时：另起包含测试图的排练副本
-uv run --locked python -m scripts.prepare paper-v3 --weights --portraits
-uv run --locked python local/paper-v3/verify.py
+uv run --locked python -m scripts.prepare paper-v4 --weights --portraits
+uv run --locked python local/paper-v4/verify.py
 ```
 
-名称必须是未使用的新目录名。已有 `paper-v3` 就换 `paper-v3-02`。脚本仅在 `local/` 下创建副本，制图时同步刷新 `report/figures/` 供源 Markdown 预览。两个位置都已忽略；克隆仓库能看到两幅 SVG 方法图，但不会得到人像、权重或生成结果。正式提交前不要用 `git add -f` 绕开规则。两个可选开关彼此独立：
+名称必须是未使用的新目录名。已有 `paper-v4` 就换 `paper-v4-02`。脚本仅在 `local/` 下创建副本，制图时同步刷新 `report/figures/` 供源 Markdown 预览。两个位置都已忽略；克隆仓库能看到两幅 SVG 方法图，但不会得到人像、权重或生成结果。正式提交前不要用 `git add -f` 绕开规则。两个可选开关彼此独立：
 
 - `--weights` 根据 `weights.sha256` 逐个复制并复核登记文件和加载所需的训练记录。只含自训资产，底座、解析器、感知模型等按说明从发布方获得。无自动下载。
 - `--portraits` **包含训练、验证和独立测试的可识别人像及派生图**。需要 `05/outputs/{repro-21,gan-ablation-18,test-38}`、训练预览及 `06/outputs/{m345-val,m345-edits,compose-val,e3-validation,e3-tone-final,experiments}` 的相关记录和离线页。仅从已有结果排图，不调用生成模型。缺记录时先用代码版，不得为补图重开测试。
@@ -48,11 +48,11 @@ local/<名称>/
 └─ demo/                      答辩稿、两个验证 HTML 回放、六组独立测试图
 ```
 
-制图后在工程目录用 Pandoc 3.14 导出。执行前确认存在本版的全部 18 幅图；不要把旧图版目录直接打包。两种审阅稿分别排版，均保留公式与表格，页码不互相引用。使用未占用的文件名：
+制图后在工程目录用 Pandoc 3.14 导出。执行前确认存在本版的全部 21 幅图；不要把旧图版目录直接打包。两种审阅稿分别排版，均保留公式与表格，页码不互相引用。使用未占用的文件名：
 
 ```powershell
-uv run --locked python -m scripts.paper 论文-可编辑人像.docx
-uv run --locked python -m scripts.paper 论文-可编辑人像.html
+uv run --locked python -m scripts.paper 论文-跨媒介版.docx
+uv run --locked python -m scripts.paper 论文-跨媒介版.html
 ```
 
 DOCX 是 A4 单栏、三线表和 Word 数学公式。HTML 用 `report/print.css`、浏览器原生 MathML，图片内嵌；用本机 Chromium 打开后打印为 PDF，A4、100% 比例、不勾选浏览器页眉页脚。HTML 同样含人像，**只保留在已忽略的 `local/` 内，不发布**。PDF 与 Word 均需作者补齐署名和复核说明后重新导出。
@@ -63,15 +63,17 @@ DOCX 是 A4 单栏、三线表和 Word 数学公式。HTML 用 `report/print.css
 
 | 报告 | 来源与复核入口 |
 |---|---|
-| 图 1、4、13 | `E/edits-20` 的 G1 持久笔层与 `E/learned{,-qwen}-19` 的 G2 试画。图 1 左侧框为原图 `[12,156) × [294,393)`；图 4、13 直接读取 `fields.npy`，以运行时提示顺序解码，不从成图估计 |
-| 图 2–3、表 1 | `report/{architecture,fusion}.svg`，[结构教师与画笔](../06_controllable_portrait_studio/docs/19-一句不要大波浪.md)、[单稿核验](../06_controllable_portrait_studio/docs/20-从一个设计到可撤销的一笔.md)；不用人像也能查看 SVG |
-| 图 5–6、表 2–5 | `05/outputs/cuhk_preview.png` 前两行，`R/{cnn,unet-gn,gan-gn,lora}/{history.csv,run.json}`、`R/scored`；`05/outputs/gan-ablation-18` 用先导 U-Net |
-| 图 7–10、表 6–9 | `T/matrix`、`T/scored`；正式清单前六位含一处过滤，图 8 按共同 33 人逐人作差，诊断例按共同集主融合最低 SSIM 取，SVG 实际渲染 |
-| 图 11、表 10 | `E/22-val`、`22-verified-val`、`24-replay-val` 与 `06/outputs/m345-edits/checks.json`；两家顾问各提取 18 题的设计核验字段 |
-| 图 12、表 11–13 | `E/semantic-16-{dev,other}`、`review-18`、`{structure-bge,factor-bge}-19`、`real-flow-20`；图 12 统一裁左侧 `[0,150) × [45,445)`。`design-20` 只取逐题计分 |
-| 图 14、16，表 14 | `E/finish-1/cases.csv`，`06/outputs/{compose-val,m345-val}`。高光从已建层 V1 独立编辑；图 16 的 V3 同时恢复背景，不作纯改宽对照 |
-| 图 15、表 15–17 | `E/brush-19`、`s1-delta-eval`、`profile-final`、`06/outputs/{e3-validation,e3-tone-final}`。图版从 `val-42` 中三份无损网格按 `stroke_io.board` 还原原格 |
-| 图 17–18、表 18–19 | `E/26-band`、`23-val`、`25-wide-val`、`26-paper-val`、`26-paper-public`、`28-paper-prior.json`；仅作补充开发研究 |
+| 图 1、5、16 | `E/edits-20` 的 G1 持久笔层与 `E/learned{,-qwen}-19` 的 G2 试画。图 1 左侧框为原图 `[12,156) × [294,393)`；图 5、16 直接读取 `fields.npy`，以运行时提示顺序解码，不从成图估计 |
+| 图 2、14 | `06/outputs/m345-val` 提供图 2 首列；`E/23-val/m-024-01` 提供 `look-{1,3,4,5,6}` 及 `ink/grain`、`wet/dry`、`poster/rays` 成对起稿与成图。图 14 在发顶和左上角取 200×175 的窗口；相关系数按完整前景或背景计算，不在裁图上评分 |
+| 图 3–4、表 1 | `report/{architecture,fusion}.svg`，[结构教师与画笔](../06_controllable_portrait_studio/docs/19-一句不要大波浪.md)、[单稿核验](../06_controllable_portrait_studio/docs/20-从一个设计到可撤销的一笔.md)；不用人像也能查看 SVG |
+| 图 6–7、表 2–5 | `05/outputs/cuhk_preview.png` 前两行，`R/{cnn,unet-gn,gan-gn,lora}/{history.csv,run.json}`、`R/scored`；`05/outputs/gan-ablation-18` 用先导 U-Net |
+| 图 8–11、表 6–9 | `T/matrix`、`T/scored`；正式清单前六位含一处过滤，图 9 按共同 33 人逐人作差，诊断例按共同集主融合最低 SSIM 取，SVG 实际渲染 |
+| 图 12 | `E/25-openai-scored` 的设计、`25-decision-scored` 的独立读句、`25-art` 的 OpenAI 子集。仅导出 `25-language.json` 中的开发题、设计和核验字段及 12 格图例索引，不复制对话、解释或用量；不联网 |
+| 图 13、表 10 | `E/22-val`、`22-verified-val`、`24-replay-val` 与 `06/outputs/m345-edits/checks.json`。固定提示的冷暖对照与 4 人析因实验分开 |
+| 图 15、表 11–13 | `E/semantic-16-{dev,other}`、`review-18`、`{structure-bge,factor-bge}-19`、`real-flow-20`；图 15 统一裁左侧 `[0,150) × [45,445)`。`design-20` 只取逐题计分 |
+| 图 17、19，表 14 | `E/finish-1/cases.csv`，`06/outputs/{compose-val,m345-val}`。追加 20 笔按媒介分组，高光从已建层 V1 独立编辑；图 19 的 V3 同时恢复背景，不作纯改宽对照 |
+| 图 18、表 15–17 | `E/brush-19`、`s1-delta-eval`、`profile-final`、`06/outputs/{e3-validation,e3-tone-final}`。图版从 `val-42` 中三份无损网格按 `stroke_io.board` 还原原格 |
+| 图 20–21、表 18–19 | `E/26-band`、`23-val`、`25-wide-val`、`26-paper-val`、`26-paper-public`、`28-paper-prior.json`；仅作补充开发研究 |
 
 ## 提交前清单
 

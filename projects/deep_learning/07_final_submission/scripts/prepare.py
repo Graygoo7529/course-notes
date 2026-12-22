@@ -156,15 +156,27 @@ def export_evidence(out: Path) -> None:
     scores = json.loads((studio / "experiments/design-20/scores.json").read_bytes())["scores"]
     (out / "evidence/studio/experiments/20-plans.json").write_text(
         json.dumps(scores, ensure_ascii=False, indent=2), encoding="utf-8")
-    # 仅保留配色开发题的规范化结果，不复制服务日志、模型原文或账户信息。
-    advisors = {}
-    for provider in ("openai", "gemini"):
-        source = studio / f"experiments/25-{provider}-scored/report.json"
-        rows = json.loads(source.read_bytes())["rows"]
-        advisors[provider] = [{"text": r["text"], "design": r["raw"], "match": r["match"]}
-                              for r in rows if r["group"] == "mood"]
-    (out / "evidence/studio/experiments/25-mood.json").write_text(
-        json.dumps(advisors, ensure_ascii=False, indent=2), encoding="utf-8")
+    export_language(studio / "experiments", out / "evidence/studio/experiments")
+
+
+def export_language(exps: Path, dest: Path) -> None:
+    # 仅导出自拟开发句、规范化设计及核验字段；不复制顾问解释、对话、服务用量或账户信息。
+    plans = json.loads((exps / "25-openai-scored/report.json").read_bytes())
+    audit = json.loads((exps / "25-decision-scored/report.json").read_bytes())
+    gallery = json.loads((exps / "25-art/report.json").read_bytes())
+    if plans["provider"] != "openai" or {r["model"] for r in plans["usage"]} != {"gpt-6.3-astra"}:
+        raise ValueError("整画顾问与论文记录不符")
+    language = {
+        "adviser": plans["usage"][0]["model"],
+        "decision": audit["usage"]["model"],
+        "plans": [{"group": r["group"], "text": r["text"], "expected": r.get("expected"),
+                   "design": r["raw"], "palette": r["answer"]["pair"], "clarify": r["answer"]["command"] == "追问",
+                   "command": r["result"].get("command")} for r in plans["rows"]],
+        "audit": [{"text": r["text"], "opinion": r["opinion"]} for r in audit["rows"]],
+        "examples": [{k: r.get(k) for k in ("frame", "text", "command", "filtered", "sha256")}
+                     for r in gallery["rows"] if r["provider"] == "openai"],
+    }
+    (dest / "25-language.json").write_text(json.dumps(language, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def prepare(name: str, weights: bool, portraits: bool) -> Path:

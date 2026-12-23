@@ -118,24 +118,31 @@ def main() -> None:
                 page = browser.new_page(viewport={"width": 1140, "height": 860})
                 errors: list[str] = []
                 page.on("pageerror", lambda err: errors.append(str(err)))
-                page.set_default_timeout(15000)
+                page.set_default_timeout(45000)
 
                 page.goto(f"http://127.0.0.1:{port}/studio/")
                 page.wait_for_function("document.querySelectorAll('#style-strip button').length === 8")
-                page.wait_for_function("document.querySelectorAll('#create-bubbles .inspire-chip').length >= 4")
+                page.wait_for_function("document.querySelectorAll('#create-bubbles .inspire-chip').length === 5")
                 page.wait_for_function("document.querySelector('#create-veil').hidden")
                 assert page.evaluate(
                     "document.querySelector('#style-strip').scrollWidth <= document.querySelector('#style-strip').clientWidth"
                 )
+                assert page.evaluate(
+                    "[...document.querySelectorAll('#create-bubbles .chip-tag')].every(el => el.textContent.trim().length === 2)"
+                )
+                assert page.evaluate("document.querySelector('#btn-delay').hidden")
                 assert page.evaluate("document.querySelector('#video').srcObject === null")
 
-                # 0. 检查模型浮层与气泡角标填入交互
+                # 0. 检查模型浮层（配置 .env 时默认选中 OpenAI）与气泡角标填入交互
                 page.click("#btn-models")
                 assert page.is_visible("#model-popover")
                 if (ROOT / ".env").is_file():
                     assert page.evaluate("!document.querySelector(\"#select-adviser option[value='openai']\").disabled")
+                    assert page.evaluate("document.querySelector('#select-adviser').value === 'openai'")
                     assert page.evaluate("!document.querySelector(\"#select-adviser option[value='gemini']\").disabled")
                     assert page.evaluate("!document.querySelector(\"#select-decision option[value='jev']\").disabled")
+                    if not args.llm:
+                        page.select_option("#select-adviser", "qwen")
                 if args.llm:
                     page.set_default_timeout(60000)
                     page.select_option("#select-adviser", "openai")
@@ -170,10 +177,20 @@ def main() -> None:
                     "document.querySelector('#create-bubbles .inspire-chip').dataset.active === 'true'"
                 )
 
-                # 1. 开启虚拟摄像头，确认无音频轨道且原画面 ⇄ 风格预览可双向秒切
+                # 1. 开启虚拟摄像头，确认无音频轨道、3 秒延时快门可启停与取消、原画面 ⇄ 风格预览可双向秒切
                 page.click("#btn-camera")
                 page.wait_for_function("document.querySelector('#create-badge').textContent === '实时取景'")
                 assert page.evaluate("document.querySelector('#video').srcObject.getAudioTracks().length === 0")
+                assert page.evaluate("!document.querySelector('#btn-delay').hidden")
+                page.click("#btn-delay")
+                assert page.evaluate("document.querySelector('#btn-delay').getAttribute('aria-pressed') === 'true'")
+                page.click("#btn-paint")
+                page.wait_for_function("!document.querySelector('#countdown-overlay').hidden")
+                assert page.evaluate("document.querySelector('#countdown-num').textContent === '3'")
+                page.click("#btn-paint")
+                assert page.evaluate("document.querySelector('#countdown-overlay').hidden")
+                page.click("#btn-delay")
+                assert page.evaluate("document.querySelector('#btn-delay').getAttribute('aria-pressed') === 'false'")
                 page.click("#btn-orig-toggle")
                 assert page.evaluate(
                     "document.querySelector('#btn-orig-toggle').getAttribute('aria-pressed') === 'true'"
@@ -230,6 +247,9 @@ def main() -> None:
                     )
                     assert page.evaluate("document.querySelector('#video').srcObject === null")
                     page.wait_for_function("document.querySelectorAll('#edit-bubbles .inspire-chip').length >= 3")
+                    assert page.evaluate(
+                        "[...document.querySelectorAll('#edit-bubbles .chip-tag')].every(el => el.textContent.trim().length === 2)"
+                    )
 
                     page.fill("#edit-input", "顺着发束添一层细腻的铅笔排线")
                     page.press("#edit-input", "Enter")

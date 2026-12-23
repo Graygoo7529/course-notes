@@ -1004,7 +1004,7 @@ class _ForwardBrushNet:
 
 
 def _parse_natural_sidehair(text: str) -> HairIntent | None:
-    if not re.search(r"两侧|耳下|唇线|齐唇|及唇|到下巴|及颌|留长|留到|短发延长", text):
+    if not re.search(r"两侧|脸侧|脸颊|耳侧|耳畔|鬓边|侧发|耳下|唇线|齐唇|及唇|到下巴|垂到下巴|及颌|留长|留到|延展|短发延长", text):
         if not (re.search(r"头发|发丝|发束|发型", text) and re.search(r"波浪|微卷|大卷|卷发|直发", text)):
             return None
     if re.search(r"局部重绘|扩散重绘|蓬松重绘", text):
@@ -1047,7 +1047,7 @@ def _normalize_natural_edit(text: str, current_strokes: int, remaining: int,
             return f"头发画{min(28, max(1, remaining))}笔{eye_suffix}"
         pct = m[1]
         return f"发丝画细{pct}%，位置和间距不变{eye_suffix}" if pct else f"发丝再细一点，位置和间距不变{eye_suffix}"
-    if m := re.search(r"(?:加粗|画粗|变粗|粗一点)\s*(?:([0-9]{1,2})\s*%)?", s):
+    if m := re.search(r"(?:加粗|画粗|变粗|粗一点|饱满一些)\s*(?:([0-9]{1,2})\s*%)?", s):
         if current_strokes == 0:
             return f"头发画{min(28, max(1, remaining))}笔{eye_suffix}"
         pct = m[1]
@@ -1056,49 +1056,55 @@ def _normalize_natural_edit(text: str, current_strokes: int, remaining: int,
         if current_strokes > 0 and not re.search(r"背景|画纸", s):
             pct = m[1]
             return f"发丝画淡{pct}%{eye_suffix}" if pct else f"发丝再淡一点{eye_suffix}"
+    if m := re.search(r"(?:加浓|加深线条|墨色深|下笔重|更浓)(?:一点|一些)?\s*(?:([0-9]{1,2})\s*%)?", s):
+        if current_strokes > 0 and not re.search(r"背景|画纸|层次", s):
+            pct = m[1]
+            return f"发丝加浓{pct}%{eye_suffix}" if pct else f"发丝再浓一点{eye_suffix}"
     if m := re.search(r"(?:加|添|铺|画|多画|加密)(?:一点|一些|一层)?\s*(?:([0-9]{1,3})\s*(?:笔|根|条))?.*?(?:排线|发丝|线条|细线)", s):
         n = int(m[1]) if m[1] else min(28 if current_strokes == 0 else 20, max(1, remaining))
         n = min(n, max(1, remaining))
         verb = "画" if current_strokes == 0 else "再加"
         return f"头发{verb}{n}笔{eye_suffix}"
-    if re.search(r"排线更密|再密一点|发丝密一点", s):
+    if re.search(r"排线更密|排线再密|再密一点|发丝密一点|加密排线", s):
         if current_strokes == 0:
             return f"头发画{min(28, max(1, remaining))}笔{eye_suffix}"
         return f"头发再加{min(20, max(1, remaining))}笔{eye_suffix}"
 
     # 光泽与跨媒介点染口语归一
-    if re.search(r"去掉.*?(?:罩染|光泽|高光|反光|材质|效果)|恢复原发区", s) and current_finish != "none":
+    if re.search(r"去掉.*?(?:罩染|光泽|高光|反光|材质|分色|效果)|恢复原发区|回到纯粹笔触", s) and current_finish != "none":
         return f"去掉发束效果{eye_suffix}"
-    if re.search(r"水彩罩染|罩一层.*?水彩|头发.*?染一层水彩|轻罩.*?水彩", s):
+    if re.search(r"水彩罩染|罩一层.*?水彩|头发.*?染一层.*?水|轻罩.*?水彩|轻染.*?水色", s):
         return f"头发水彩罩染{eye_suffix}"
-    if re.search(r"金色反光|暖金.*?光|金色高光|发梢.*?金", s):
+    if re.search(r"金色反光|暖金.*?光|金色高光|发梢.*?金|夕阳金光", s):
         return f"头发增加金色反光{eye_suffix}"
     if re.search(r"光泽|高光|反光|亮一点|提亮发丝|银灰反光", s):
         return f"头发更有光泽{eye_suffix}"
-    if re.search(r"漫画分色|赛璐珞", s):
+    if re.search(r"漫画分色|赛璐珞|色块分色", s):
         return f"头发漫画分色{eye_suffix}"
+    if re.search(r"铅笔排线质感|叠一层铅笔排线", s):
+        return f"头发铅笔排线{eye_suffix}"
     if re.search(r"层次|立体感|体积感", s) and re.search(r"发|头", s):
         return f"头发更有层次{eye_suffix}"
-    if re.search(r"浓密|密实|丰盈", s) and re.search(r"发|头", s):
+    if re.search(r"浓密|密实|丰盈|厚实", s) and re.search(r"发|头", s):
         return f"头发稍微浓密{eye_suffix}"
 
     # 画纸与背景口语归一
-    if re.search(r"恢复原背景|还原背景", s) and background_changed:
+    if re.search(r"恢复原背景|还原背景|恢复.*?原本.*?背景", s) and background_changed:
         return f"恢复原背景{eye_suffix}"
     if re.search(r"背景.*?(?:安静|柔和|弱化|不抢眼|简洁)|弱化底纹", s):
         return f"背景安静一点，人物不动{eye_suffix}"
-    if re.search(r"薄荷绿", s):
+    if re.search(r"薄荷绿|松石绿", s):
         action = "轻染薄荷绿" if "轻" in s or "淡" in s else "换成薄荷绿"
         return f"背景{action}，人物不动{eye_suffix}"
-    if re.search(r"浅蓝|天空蓝", s) and "背景" in s:
+    if re.search(r"浅蓝|天空蓝|天青|晴空蓝", s) and re.search(r"背景|底色", s):
         return f"背景换成浅蓝色，人物不动{eye_suffix}"
-    if re.search(r"留白|退去底色|纯净白纸|干净白纸|涂白", s) and re.search(r"背景|底色|白纸", s):
+    if re.search(r"留白|退去底色|退干净|纯净白纸|干净白纸|涂白", s) and re.search(r"背景|底色|白纸", s):
         return f"背景留白，人物不动{eye_suffix}"
-    if re.search(r"背景.*?暖|暖一点的背景", s):
+    if re.search(r"背景.*?(?:暖|暖意)|暖一点的背景|暖调背景", s):
         return f"背景偏暖一点，人物不动{eye_suffix}"
-    if re.search(r"背景.*?冷|冷一点的背景", s):
+    if re.search(r"背景.*?(?:冷|清冷)|冷一点的背景|冷调背景", s):
         return f"背景偏冷一点，人物不动{eye_suffix}"
-    if re.search(r"加网点|铺网点", s):
+    if re.search(r"加网点|铺网点|印刷网点|波普网点", s):
         return f"背景加网点，人物不动{eye_suffix}"
     return None
 

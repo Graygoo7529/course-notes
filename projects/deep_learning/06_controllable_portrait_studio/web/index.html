@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>纸上 · 人像画室</title>
-  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="studio.css?v=3">
 </head>
 <body>
 <div class="ambient" aria-hidden="true"></div>
@@ -71,6 +71,11 @@
           <canvas id="preview-canvas" width="384" height="480" aria-label="实时风格预览画布"></canvas>
           <img id="draft-overlay" class="draft-overlay" alt="起稿过渡画面" hidden>
 
+          <div id="countdown-overlay" class="countdown-overlay" hidden aria-live="assertive">
+            <span id="countdown-num" class="countdown-num">3</span>
+          </div>
+          <div id="shutter-flash" class="shutter-flash" hidden aria-hidden="true"></div>
+
           <div id="create-veil" class="stage-veil" hidden aria-live="polite">
             <div class="veil-pill">
               <span class="ink-ripple" aria-hidden="true"><i></i><i></i></span>
@@ -108,6 +113,10 @@
           <span class="shutter-dot"></span>
           <span id="paint-label">定格成画</span>
         </button>
+        <button type="button" id="btn-delay" class="delay-pill" aria-pressed="false" hidden title="开启 3 秒延时快门，从容看镜头定格">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.4 1.5M9.5 2h5"/></svg>
+          <span>3s</span>
+        </button>
       </div>
     </div>
 
@@ -128,14 +137,17 @@
       <div class="style-panel">
         <div class="inspire-head">
           <span>画风基底</span>
-          <span class="sub-note">素描四韵 · 设色四韵</span>
+          <span class="sub-note">素描 · 水彩 · 漫画</span>
         </div>
         <div id="style-strip" class="style-grid" role="toolbar" aria-label="画风基底选择"></div>
       </div>
 
       <div class="inspire-box">
         <div class="inspire-head">
-          <span>意境灵感</span>
+          <span class="inspire-title-wrap">
+            <span>意境灵感</span>
+            <span id="create-suggest-source" class="suggest-pill" hidden></span>
+          </span>
           <button type="button" id="btn-refresh-create" class="ghost-icon" title="换一组灵感" aria-label="换一组灵感">
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>
@@ -222,7 +234,10 @@
 
       <div class="inspire-box">
         <div class="inspire-head">
-          <span>下一步灵感</span>
+          <span class="inspire-title-wrap">
+            <span>下一步灵感</span>
+            <span id="edit-suggest-source" class="suggest-pill" hidden></span>
+          </span>
           <button type="button" id="btn-refresh-edit" class="ghost-icon" title="换一组建议" aria-label="换一组建议">
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>
@@ -256,6 +271,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="studio.js"></script>
+<script type="module" src="studio.js?v=3"></script>
 </body>
 </html>

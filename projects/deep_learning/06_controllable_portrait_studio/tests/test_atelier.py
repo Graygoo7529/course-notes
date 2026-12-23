@@ -14,6 +14,7 @@ from portrait_studio.assets import Canvas, synthetic
 from portrait_studio.atelier import (
     Atelier,
     AtelierDesign,
+    _normalize_natural_edit,
     _parse_natural_sidehair,
     preset_design,
 )
@@ -46,7 +47,9 @@ class AtelierDesignAndSuggestionTest(unittest.TestCase):
 
     def test_create_and_edit_suggestions_balance_sketch_and_verify_executability(self) -> None:
         create_res = build_suggestions(self.atelier, mode="create", turn=0)
-        self.assertGreaterEqual(len(create_res["items"]), 4)
+        self.assertEqual(len(create_res["items"]), 5)
+        tags = {it["tag"] for it in create_res["items"]}
+        self.assertEqual(tags, {"素描", "水彩", "漫画", "意境", "微调"})
         self.assertTrue(any(it["category"] == "sketch" for it in create_res["items"]))
         self.assertTrue(any(it["category"] == "mood" for it in create_res["items"]))
 
@@ -58,18 +61,36 @@ class AtelierDesignAndSuggestionTest(unittest.TestCase):
         edit_res = build_suggestions(self.atelier, mode="edit", artwork=work_dir.name, turn=0)
         self.assertGreaterEqual(len(edit_res["items"]), 3)
         for item in edit_res["items"]:
-            cat = _verify_edit_bubble(item["text"], state, self.atelier)
+            self.assertEqual(len(item["tag"]), 2)
+            cat = _verify_edit_bubble(item.get("command") or item["text"], state, self.atelier)
             self.assertIsNotNone(cat, f"未通过可执行性预检：{item}")
         self.assertIsNone(_verify_edit_bubble("给人物戴上一顶礼帽并改变嘴角微笑", state, self.atelier))
 
-    def test_natural_sidehair_parsing(self) -> None:
+        mock_llm_out = {
+            "items": [
+                {"slot": "stroke_build", "text": "在暗部发束间轻铺一层灵动排线"},
+                {"slot": "glaze_watercolor", "text": "给素描发丝染上一缕清透水色"},
+                {"slot": "paper_warm", "text": "铺一张温润的古典暖米素描纸"},
+                {"slot": "stroke_build", "text": "给人物戴上墨镜并张嘴微笑"},
+            ]
+        }
+        with patch("portrait_studio.suggestions._invoke_llm_json", return_value=mock_llm_out):
+            llm_edit = build_suggestions(
+                self.atelier, mode="edit", artwork=work_dir.name, adviser="openai", use_llm=True,
+            )
+        self.assertEqual(llm_edit["source"], "openai")
+        self.assertTrue(any(it["text"] == "在暗部发束间轻铺一层灵动排线" and it["tag"] == "笔触" for it in llm_edit["items"]))
+        self.assertTrue(any(it["text"] == "给素描发丝染上一缕清透水色" and it["tag"] == "罩染" for it in llm_edit["items"]))
+        self.assertFalse(any("墨镜" in it["text"] for it in llm_edit["items"]))
+
+    def test_natural_sidehair_and_expanded_edit_normalization(self) -> None:
         g1 = _parse_natural_sidehair("两侧头发留到下巴，从耳下开始自然波浪")
         self.assertIsNotNone(g1)
         assert g1 is not None
         self.assertEqual((g1.length, g1.below_ears), ("下巴", True))
         self.assertGreater(g1.wave_pct, 0)
 
-        g2 = _parse_natural_sidehair("两侧添上齐唇的轻柔微卷")
+        g2 = _parse_natural_sidehair("顺着脸侧添上齐唇的轻柔微卷")
         self.assertIsNotNone(g2)
         assert g2 is not None
         self.assertEqual((g2.length, g2.wave_pct, g2.below_ears), ("唇线", 50, False))
@@ -78,6 +99,10 @@ class AtelierDesignAndSuggestionTest(unittest.TestCase):
         self.assertIsNotNone(g3)
         assert g3 is not None
         self.assertEqual(g3.wave_pct, 0)
+
+        self.assertIn("发丝加浓25%", _normalize_natural_edit("发丝墨色加浓 25%", 28, 200, "none", False) or "")
+        self.assertIn("背景加网点", _normalize_natural_edit("给背景铺上复古漫画印刷网点", 28, 200, "none", False) or "")
+        self.assertIn("头发漫画分色", _normalize_natural_edit("给发束加上赛璐珞漫画分色", 28, 200, "none", False) or "")
 
 
 class AtelierEditingLifecycleTest(unittest.TestCase):

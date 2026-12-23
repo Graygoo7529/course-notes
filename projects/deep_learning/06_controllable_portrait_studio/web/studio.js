@@ -1,8 +1,8 @@
 // 纸上 · 双视图人像画室主控制器
 
-import { clearBlobSlots, request, setBlobSlot } from "./api.js";
-import { createCameraController } from "./camera.js";
-import { makeRenderer } from "./renderer.js";
+import { clearBlobSlots, request, setBlobSlot } from "./api.js?v=3";
+import { createCameraController } from "./camera.js?v=3";
+import { makeRenderer } from "./renderer.js?v=3";
 
 const $ = id => document.getElementById(id);
 
@@ -22,15 +22,19 @@ const PROVIDER_LABELS = {
   jev: "JEV",
   off: "关闭",
 };
-const CATEGORY_ICONS = {
-  sketch: "✎",
-  mood: "✦",
-  color: "🎨",
-  shape: "〰",
-  stroke: "✎",
-  luster: "◐",
-  backdrop: "▨",
-  restyle: "🎨",
+const CATEGORY_TAGS = {
+  sketch: "素描",
+  watercolor: "水彩",
+  comic: "漫画",
+  mood: "意境",
+  tweak: "微调",
+  shape: "侧发",
+  inpaint: "重绘",
+  stroke: "笔触",
+  luster: "光泽",
+  glaze: "罩染",
+  backdrop: "纸底",
+  restyle: "换风",
 };
 
 const state = {
@@ -47,6 +51,9 @@ const state = {
   activePresetId: "sketch_artist",
   activeCreateBubble: "",
   previewOriginal: false,
+  shutterDelay: false,
+  countdownTimer: null,
+  countdownLeft: 0,
   designId: null,
   designMeta: null,
   hasUserDesign: false,
@@ -137,6 +144,77 @@ function triggerReveal(el, cls = "revealing") {
   el.classList.add(cls);
 }
 
+function cancelShutterCountdown({ notify = false } = {}) {
+  if (state.countdownTimer) {
+    clearInterval(state.countdownTimer);
+    state.countdownTimer = null;
+  }
+  state.countdownLeft = 0;
+  $("countdown-overlay").hidden = true;
+  delete $("btn-paint").dataset.counting;
+  if (!state.busy) {
+    $("paint-label").textContent = "定格成画";
+    if (camera.isLive()) $("create-badge").textContent = "实时取景";
+  }
+  if (notify) showToast("已取消延时快门", 1400);
+}
+
+function triggerShutterFlash() {
+  const fl = $("shutter-flash");
+  if (!fl) return;
+  fl.hidden = false;
+  fl.style.animation = "none";
+  void fl.offsetWidth;
+  fl.style.animation = "";
+  setTimeout(() => { fl.hidden = true; }, 230);
+}
+
+function startShutterCountdown(seconds = 3) {
+  if (state.busy || state.designing || !camera.isLive()) return;
+  cancelShutterCountdown();
+  state.countdownLeft = seconds;
+  const overlay = $("countdown-overlay");
+  const numEl = $("countdown-num");
+  const paintTick = left => {
+    numEl.textContent = String(left);
+    numEl.style.animation = "none";
+    void numEl.offsetWidth;
+    numEl.style.animation = "";
+    $("btn-paint").dataset.counting = "true";
+    $("paint-label").textContent = `取消倒数 (${left}s)`;
+    $("create-badge").textContent = `请看镜头 · ${left}s`;
+  };
+  overlay.hidden = false;
+  paintTick(state.countdownLeft);
+
+  state.countdownTimer = setInterval(() => {
+    if (!camera.isLive() || state.view !== "create" || state.busy) {
+      cancelShutterCountdown();
+      return;
+    }
+    state.countdownLeft -= 1;
+    if (state.countdownLeft > 0) {
+      paintTick(state.countdownLeft);
+    } else {
+      cancelShutterCountdown();
+      triggerShutterFlash();
+      freezeAndPaint();
+    }
+  }, 1000);
+}
+
+function handlePaintClick() {
+  if (state.countdownTimer) {
+    cancelShutterCountdown({ notify: true });
+    return;
+  }
+  if (camera.isLive() && state.shutterDelay) {
+    startShutterCountdown(3);
+    return;
+  }
+  freezeAndPaint();
+}
+
 const camera = createCameraController({
   videoEl: $("video"),
   canvasEl: $("preview-canvas"),
@@ -146,7 +224,12 @@ const camera = createCameraController({
     if (status.busy) $("create-badge").textContent = status.busy;
   },
   onFrameReady({ kind, live, canPaint }) {
-    if (live) state.preparedFrameToken = null;
+    if (live) {
+      state.preparedFrameToken = null;
+    } else if (state.countdownTimer) {
+      cancelShutterCountdown();
+    }
+    $("btn-delay").hidden = !live;
     $("camera-label").textContent = live ? "关相机" : "相机";
     $("btn-camera").setAttribute("aria-pressed", String(live));
     $("create-badge").textContent = live
@@ -222,6 +305,7 @@ function switchView(nextView) {
   }
   state.view = nextView;
   if (nextView === "edit") {
+    cancelShutterCountdown();
     camera.stopStream();
   }
   $("view-create").hidden = nextView !== "create";
@@ -320,6 +404,17 @@ function updateDesignCard(proposal, { animate = true } = {}) {
   syncStyleSelection();
 }
 
+function syncSuggestSource(elId, source) {
+  const el = $(elId);
+  if (!el) return;
+  if (source && source !== "curated" && source !== "rules") {
+    el.textContent = PROVIDER_LABELS[source] || source;
+    el.hidden = false;
+  } else {
+    el.hidden = true;
+  }
+}
+
 function renderBubbles(container, items, onPick, inputEl, { activeText = "" } = {}) {
   container.replaceChildren(
     ...items.map((item, idx) => {
@@ -327,15 +422,17 @@ function renderBubbles(container, items, onPick, inputEl, { activeText = "" } = 
       btn.type = "button";
       btn.className = "inspire-chip";
       btn.dataset.text = item.text;
+      btn.dataset.cat = item.category || "mood";
       btn.dataset.active = String(Boolean(activeText) && item.text === activeText);
       btn.style.setProperty("--i", String(idx));
 
       const main = document.createElement("span");
       main.className = "chip-main";
 
-      const icon = document.createElement("span");
-      icon.className = "chip-icon";
-      icon.textContent = CATEGORY_ICONS[item.category] || "✦";
+      const tag = document.createElement("span");
+      tag.className = "chip-tag";
+      tag.dataset.cat = item.category || "mood";
+      tag.textContent = item.tag || CATEGORY_TAGS[item.category] || "灵感";
 
       const text = document.createElement("span");
       text.className = "chip-text";
@@ -351,7 +448,7 @@ function renderBubbles(container, items, onPick, inputEl, { activeText = "" } = 
         inputEl.focus();
       };
 
-      main.append(icon, text);
+      main.append(tag, text);
       btn.append(main, fill);
       btn.onclick = ev => {
         if (ev.shiftKey) {
@@ -359,30 +456,37 @@ function renderBubbles(container, items, onPick, inputEl, { activeText = "" } = 
           inputEl.focus();
           return;
         }
-        onPick(item.text);
+        onPick(item);
       };
       return btn;
     }),
   );
 }
 
-function commitCreateBubbles(items) {
+function commitCreateBubbles(items, source = "curated") {
   state.activeCreateBubble = "";
+  syncSuggestSource("create-suggest-source", source);
   renderBubbles(
     $("create-bubbles"),
     items,
-    txt => {
-      state.activeCreateBubble = txt;
+    item => {
+      state.activeCreateBubble = item.text;
       syncActiveCreateBubble();
-      applyDesignText(txt);
+      applyDesignText(item.text);
     },
     $("create-input"),
     { activeText: state.activeCreateBubble },
   );
 }
 
-function commitEditBubbles(items) {
-  renderBubbles($("edit-bubbles"), items, txt => runEditAction(txt), $("edit-input"));
+function commitEditBubbles(items, source = "curated") {
+  syncSuggestSource("edit-suggest-source", source);
+  renderBubbles(
+    $("edit-bubbles"),
+    items,
+    item => runEditAction(item.text, { commandHint: item.command || item.text }),
+    $("edit-input"),
+  );
 }
 
 async function refreshCreateSuggestions({ useLlm = false, manual = false } = {}) {
@@ -400,11 +504,12 @@ async function refreshCreateSuggestions({ useLlm = false, manual = false } = {})
       use_llm: useLlm,
     }, { priority: manual });
     if (res?.items) {
+      const payload = { items: res.items, source: res.source || "curated" };
       if (!manual && state.hoveringCreateBubbles) {
-        state.deferredCreateItems = res.items;
+        state.deferredCreateItems = payload;
       } else {
         state.deferredCreateItems = null;
-        commitCreateBubbles(res.items);
+        commitCreateBubbles(payload.items, payload.source);
       }
     }
   } catch {
@@ -432,11 +537,12 @@ async function refreshEditSuggestions({ useLlm = false, manual = false } = {}) {
       use_llm: useLlm,
     }, { priority: manual });
     if (res?.items && state.currentWorkId === workId) {
+      const payload = { items: res.items, source: res.source || "curated" };
       if (!manual && state.hoveringEditBubbles) {
-        state.deferredEditItems = res.items;
+        state.deferredEditItems = payload;
       } else {
         state.deferredEditItems = null;
-        commitEditBubbles(res.items);
+        commitEditBubbles(payload.items, payload.source);
       }
     }
   } catch {
@@ -567,7 +673,11 @@ async function freezeAndPaint() {
     await loadWorksIndex();
     $("edit-feed").replaceChildren();
     state.editHistory = [];
-    await openArtwork(created.artwork, { transitionLabel: "装裱入室…" });
+    await openArtwork(created.artwork, {
+      transitionLabel: "装裱入室…",
+      refreshSuggestions: true,
+      useLlmSuggestions: state.adviser !== "rules",
+    });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -698,7 +808,11 @@ function renderWorkHeader(ws) {
   renderSiblings(ws.siblings, ws.id);
 }
 
-async function openArtwork(workId, { transitionLabel = "展开画卷…", refreshSuggestions = true } = {}) {
+async function openArtwork(workId, {
+  transitionLabel = "展开画卷…",
+  refreshSuggestions = true,
+  useLlmSuggestions = false,
+} = {}) {
   const seq = ++state.viewSeq;
   state.currentWorkId = workId;
   switchView("edit");
@@ -734,7 +848,7 @@ async function openArtwork(workId, { transitionLabel = "展开画卷…", refres
     }
 
     if (refreshSuggestions && !ws.pending_id) {
-      await refreshEditSuggestions({ useLlm: false, manual: false });
+      await refreshEditSuggestions({ useLlm: useLlmSuggestions, manual: false });
       if (seq !== state.viewSeq) return;
     }
     renderWorkHeader(ws);
@@ -762,8 +876,9 @@ function inferEditTransitionLabel(text) {
   return "落笔试画局部细节…";
 }
 
-async function runEditAction(text) {
+async function runEditAction(text, { commandHint = null } = {}) {
   const clean = text.trim();
+  const execText = (commandHint || clean).trim();
   if (!clean || !state.currentWorkId || state.busy) return false;
   if (state.workState?.pending_id) {
     showToast("请先决定「留下这一笔」或「放弃」当前试画");
@@ -774,18 +889,22 @@ async function runEditAction(text) {
   appendFeedBubble(clean, "user");
   form.dataset.loading = "true";
   $("btn-send-edit").disabled = true;
-  setBusy(true, inferEditTransitionLabel(clean), { veil: "edit" });
+  setBusy(true, inferEditTransitionLabel(execText), { veil: "edit" });
   try {
     const res = await request(`/atelier/works/${workId}/act`, {
       base: state.workState.current,
-      text: clean,
+      text: execText,
       adviser: state.adviser,
     });
     if (res.status === "restyle" && res.artwork) {
       state.editHistory.push(clean);
       appendFeedBubble(res.message, "studio");
       await loadWorksIndex();
-      await openArtwork(res.artwork, { transitionLabel: `展开「${res.title || "新风格"}」…`, refreshSuggestions: true });
+      await openArtwork(res.artwork, {
+        transitionLabel: `展开「${res.title || "新风格"}」…`,
+        refreshSuggestions: true,
+        useLlmSuggestions: state.adviser !== "rules",
+      });
       return true;
     }
     if (res.status === "preview" && res.candidate) {
@@ -992,7 +1111,7 @@ function bindEvents() {
     if (state.deferredCreateItems) {
       const pending = state.deferredCreateItems;
       state.deferredCreateItems = null;
-      commitCreateBubbles(pending);
+      commitCreateBubbles(pending.items, pending.source);
     }
   });
 
@@ -1003,7 +1122,7 @@ function bindEvents() {
     if (state.deferredEditItems) {
       const pending = state.deferredEditItems;
       state.deferredEditItems = null;
-      commitEditBubbles(pending);
+      commitEditBubbles(pending.items, pending.source);
     }
   });
 
@@ -1062,7 +1181,15 @@ function bindEvents() {
     }
   });
 
-  $("btn-paint").onclick = freezeAndPaint;
+  $("btn-paint").onclick = handlePaintClick;
+  $("btn-delay").onclick = () => {
+    state.shutterDelay = !state.shutterDelay;
+    $("btn-delay").setAttribute("aria-pressed", String(state.shutterDelay));
+    if (!state.shutterDelay && state.countdownTimer) {
+      cancelShutterCountdown();
+    }
+    showToast(state.shutterDelay ? "已开启相机 3 秒延时定格" : "已切换为即时定格", 1500);
+  };
 
   $("create-form").onsubmit = async ev => {
     ev.preventDefault();
@@ -1155,6 +1282,10 @@ function bindEvents() {
   $("drawer-backdrop").onclick = closeDrawer;
   window.addEventListener("keydown", ev => {
     if (ev.key === "Escape") {
+      if (state.countdownTimer) {
+        cancelShutterCountdown({ notify: true });
+        return;
+      }
       if (!$("works-drawer").hidden) closeDrawer();
       if (!pop.hidden) {
         pop.hidden = true;
@@ -1183,15 +1314,18 @@ async function bootstrap() {
 
     const advSelect = $("select-adviser");
     advSelect.replaceChildren();
-    let preferredAdviser = "rules";
     for (const [key, info] of Object.entries(state.adviserMap)) {
       const prefix = ["openai", "gemini", "deepseek"].includes(key) ? `${PROVIDER_LABELS[key]} · ` : "";
       const label = `${prefix}${info.model}`;
       const opt = new Option(info.available ? label : `${label} (未配置)`, key);
       opt.disabled = !info.available;
       advSelect.add(opt);
-      if (key === "qwen" && info.available) preferredAdviser = "qwen";
     }
+    const urlAdviser = new URLSearchParams(location.search).get("adviser");
+    const priorityOrder = ["openai", "gemini", "deepseek", "qwen", "rules"];
+    const preferredAdviser = (urlAdviser && state.adviserMap[urlAdviser]?.available)
+      ? urlAdviser
+      : (priorityOrder.find(k => state.adviserMap[k]?.available) || "rules");
     state.adviser = preferredAdviser;
     advSelect.value = preferredAdviser;
 
@@ -1220,10 +1354,10 @@ async function bootstrap() {
     }
 
     await loadWorksIndex();
-    await refreshCreateSuggestions({ useLlm: false, manual: false });
+    await refreshCreateSuggestions({ useLlm: state.adviser !== "rules", manual: false });
 
     if (location.hash === "#edit" && state.works.length > 0) {
-      await openArtwork(state.works[0].id);
+      await openArtwork(state.works[0].id, { useLlmSuggestions: state.adviser !== "rules" });
     }
   } catch (err) {
     showToast(err.message || "无法连接本机画室服务");

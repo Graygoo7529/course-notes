@@ -127,7 +127,9 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
         if req_host not in allowed_hosts or headers.get("origin", "http://" + req_host) != "http://" + req_host:
             return error(403, "local_only", "请从本机画室访问")
         if serve_web and request.method in ("GET", "HEAD") and request.url.path.startswith("/studio/"):
-            return await call_next(request)
+            static_resp = await call_next(request)
+            static_resp.headers["Cache-Control"] = "no-cache"
+            return static_resp
         if headers.get("x-portrait-studio") != "1":
             return error(403, "local_only", "请从本机画室访问")
         if request.method == "POST":

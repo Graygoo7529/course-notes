@@ -356,6 +356,47 @@ svg {
   to { opacity: 1; filter: blur(0); }
 }
 
+/* 3 秒从容延时倒数徽章与快门柔闪 */
+.countdown-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.countdown-num {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--glass);
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(8px);
+  font: 700 36px/1 "Noto Serif SC", "Songti SC", serif;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  animation: countdownTick 920ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes countdownTick {
+  0% { transform: scale(0.76); opacity: 0.25; box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
+  28% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(0.98); opacity: 0.92; box-shadow: 0 0 0 18px rgba(255, 255, 255, 0); }
+}
+.shutter-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  background: rgba(255, 253, 248, 0.82);
+  pointer-events: none;
+  animation: flashOut 210ms ease-out forwards;
+}
+@keyframes flashOut {
+  from { opacity: 0.92; }
+  to { opacity: 0; }
+}
+
 /* 4:5 画布宣纸柔雾与水墨涟漪过渡层 */
 .stage-veil {
   position: absolute;
@@ -565,11 +606,47 @@ html[data-theme="luminous"] .stage-veil[data-transparent="true"] {
 }
 .dual-dots i + i { margin-left: -3px; }
 
-/* 定格成画主印钮 */
+/* 定格成画主印钮与实时相机 3 秒延时快门 */
 .primary-row {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 10px;
   width: 100%;
+}
+.stamp-btn[data-counting="true"] {
+  background: var(--fg);
+  box-shadow: 0 4px 14px rgba(24, 24, 22, 0.22);
+}
+.delay-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elev);
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  font-weight: 560;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+.delay-pill svg {
+  width: 15px;
+  height: 15px;
+}
+.delay-pill:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+  transform: translateY(-1px);
+}
+.delay-pill[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 620;
 }
 .stamp-btn {
   display: inline-flex;
@@ -870,6 +947,19 @@ html[data-theme="luminous"] .stage-veil[data-transparent="true"] {
   color: var(--fg-faint);
   padding: 0 2px;
 }
+.inspire-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.suggest-pill {
+  font-size: 10.5px;
+  padding: 1px 6.5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 560;
+}
 .ghost-icon {
   display: inline-flex;
   align-items: center;
@@ -939,16 +1029,44 @@ html[data-theme="luminous"] .stage-veil[data-transparent="true"] {
   min-width: 0;
   flex: 1;
 }
-.chip-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
+.chip-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 21px;
+  padding: 0 6.5px;
   border-radius: 6px;
   background: var(--bg-sunken);
-  color: var(--accent);
-  font-size: 12px;
+  color: var(--fg-muted);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   flex-shrink: 0;
+}
+.chip-tag[data-cat="watercolor"],
+.chip-tag[data-cat="glaze"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+.chip-tag[data-cat="comic"],
+.chip-tag[data-cat="restyle"] {
+  background: var(--stamp-soft);
+  color: var(--stamp);
+  border-color: transparent;
+}
+.chip-tag[data-cat="mood"],
+.chip-tag[data-cat="luster"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: transparent;
+}
+.chip-tag[data-cat="shape"],
+.chip-tag[data-cat="inpaint"] {
+  background: var(--accent-soft);
+  color: var(--fg);
+  border-color: rgba(45, 106, 91, 0.2);
 }
 .chip-text {
   overflow: hidden;

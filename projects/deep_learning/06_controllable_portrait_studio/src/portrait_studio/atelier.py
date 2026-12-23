@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
+from io import BytesIO
 import json
+import logging
 from pathlib import Path
 import re
 import shutil
@@ -12,6 +14,7 @@ from tempfile import TemporaryDirectory
 import time
 from typing import TYPE_CHECKING
 from uuid import uuid4
+import warnings
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -43,6 +46,21 @@ PAPER_TINTS: dict[str, tuple[str, tuple[int, int, int]]] = {
     "vintage": ("怀旧旧书页", (243, 232, 211)),
 }
 
+PUBLIC_SAMPLES: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "eileen_collins",
+        "NASA 航天员肖像（公有领域）",
+        "04_unet_face_cartoon/data/public/eileen_collins.jpg",
+        "8365fc4c001f7dab9398664cd37e45cdbdc744cd31de9cb1c3eced41b4432fc9",
+    ),
+    (
+        "barack_obama",
+        "官方公开肖像（CC BY 3.0）",
+        "04_unet_face_cartoon/data/public/barack_obama.jpg",
+        "1ff5f7ed65cab8d1234053e260cce902b47be7dc2e946063e1d3f59537ba3bfb",
+    ),
+)
+
 STYLE_BASES: dict[str, dict] = {
     "sketch_artist": {
         "title": "清雅画师素描",
@@ -50,7 +68,7 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "pencil",
         "adapter": "cuhk",
         "fallback_adapter": "fs2k-1",
-        "strength": 0.35,
+        "strength": 0.28,
         "steps": 28,
         "summary": "纸面通透留白，铅笔排线克制细腻，忠实保留人物神态",
         "default_tint": "pure",
@@ -62,8 +80,8 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "pencil",
         "adapter": "fs2k-0",
         "fallback_adapter": "fs2k-1",
-        "strength": 0.60,
-        "steps": 30,
+        "strength": 0.25,
+        "steps": 28,
         "summary": "线条清朗利落，轮廓干净灵动，如写生速写手稿",
         "default_tint": "pure",
         "default_texture": "hatch",
@@ -74,7 +92,7 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "pencil",
         "adapter": "fs2k-1",
         "fallback_adapter": "fs2k-1",
-        "strength": 0.60,
+        "strength": 0.31,
         "steps": 30,
         "summary": "明暗反差深邃饱满，富有炭粉颗粒与立体体积感",
         "default_tint": "pure",
@@ -86,8 +104,8 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "soft",
         "adapter": "fs2k-2",
         "fallback_adapter": "fs2k-2",
-        "strength": 0.60,
-        "steps": 30,
+        "strength": 0.27,
+        "steps": 28,
         "summary": "影调柔和朦胧，过渡轻柔安静，如旧书插画",
         "default_tint": "warm",
         "default_texture": "hatch",
@@ -98,7 +116,7 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "watercolor",
         "adapter": "watercolor",
         "fallback_adapter": "watercolor",
-        "strength": 0.60,
+        "strength": 0.30,
         "steps": 30,
         "summary": "清透水痕与纸面留白交融，笔触松弛自然",
         "default_palette": ("湖蓝配珊瑚", (33, 159, 215), (244, 94, 74)),
@@ -110,7 +128,7 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "wash",
         "adapter": "watercolor",
         "fallback_adapter": "watercolor",
-        "strength": 0.60,
+        "strength": 0.31,
         "steps": 30,
         "summary": "层叠水色晕染，人物明暗与氛围层次温润醇厚",
         "default_palette": ("藤紫配杏黄", (121, 73, 181), (255, 181, 52)),
@@ -122,8 +140,8 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "comic",
         "adapter": "comic",
         "fallback_adapter": "comic",
-        "strength": 0.60,
-        "steps": 30,
+        "strength": 0.28,
+        "steps": 28,
         "summary": "鲜明墨线勾勒与复古印刷色块网点",
         "default_palette": ("松绿配朱红", (12, 108, 91), (204, 49, 28)),
         "default_texture": "dots",
@@ -134,7 +152,7 @@ STYLE_BASES: dict[str, dict] = {
         "legacy_style": "bold",
         "adapter": "comic",
         "fallback_adapter": "comic",
-        "strength": 0.60,
+        "strength": 0.32,
         "steps": 30,
         "summary": "高对比赛璐珞光影与戏剧感波普撞色",
         "default_palette": ("靛蓝配玫红", (36, 45, 129), (235, 41, 125)),
@@ -699,82 +717,165 @@ def _tint_sketch_paper(image: Image.Image, tint_key: str) -> Image.Image:
 
 def _compose_custom_initial(photo: Image.Image, draft: Image.Image, labels: np.ndarray,
                             design: AtelierDesign) -> Image.Image:
+    """19 类语义分割引导的「原照高频结构 + cGAN 明暗先验 + 配方色彩场」融合起稿。"""
     import cv2
     from . import media
 
-    if design.medium == "pencil":
-        initial = media._sketch_texture(draft, design.texture) if design.texture in ("hatch", "grain") else draft.convert("RGB")
-        if design.contrast or design.detail:
-            from .art import Direction
-            d = Direction(contrast=design.contrast, detail=design.detail)
-            initial = media._adjust(initial, labels, d)
-        return initial
-
-    rgb = np.asarray(photo, dtype=np.float32)
-    gray = np.asarray(draft.convert("L"), dtype=np.float32)[:, :, None] / 255.0
-    bg_mask = Image.fromarray((labels == 0).astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(2))
-    bg = np.asarray(bg_mask, dtype=np.float32)[:, :, None] / 255.0
-    smooth = cv2.bilateralFilter(rgb, 9, 32, 6)
-    tone = (0.72 * smooth + 0.28 * 255 * gray - 132) * 1.15 + 132
-    tone *= np.clip(gray + 0.20, 0.7, 1.0)
-    w, h = photo.size
+    rgb = np.asarray(photo.convert("RGB"), dtype=np.float32)
+    h, w = rgb.shape[:2]
     y, x = np.indices((h, w))
+    lum = (0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]) / 255.0
+    cgan = np.asarray(draft.convert("L"), dtype=np.float32) / 255.0
+
+    bg_soft = cv2.GaussianBlur((labels == 0).astype(np.float32), (0, 0), 2.2)
+    fg_soft = 1.0 - bg_soft
+    skin_soft = cv2.GaussianBlur(np.isin(labels, (1, 8, 9, 17)).astype(np.float32), (0, 0), 2.0)
+    feat_soft = cv2.GaussianBlur(np.isin(labels, (2, 3, 4, 5, 6, 7, 10, 11, 12)).astype(np.float32), (0, 0), 1.4)
+
+    local = cv2.GaussianBlur(lum, (0, 0), 1.4)
+    broad = cv2.GaussianBlur(lum, (0, 0), 6.5)
+    soft_mode = design.contrast == "soft" or design.base_style == "soft"
+    strong_mode = design.contrast == "strong" or design.base_style in ("pencil", "bold")
+    edge_gain = 1.24 if soft_mode else 1.62
+    edge_raw = np.maximum(0.0, np.maximum(broad - local, (local - lum) * edge_gain))
+
+    if design.medium == "pencil":
+        bilat_u8 = cv2.bilateralFilter((lum * 255.0).clip(0, 255).astype(np.uint8), 9, 28, 7)
+        bilat_lum = bilat_u8.astype(np.float32) / 255.0
+        # 皮肤区域融合双边平滑与 cGAN 留白明暗，消除非证件照颈部/饰品模糊灰斑；五官与头发保持原照清晰几何
+        skin_tone = 0.64 * bilat_lum + 0.36 * np.maximum(bilat_lum, cgan)
+        base_lum = skin_soft * (1.0 - feat_soft) * skin_tone + (1.0 - skin_soft * (1.0 - feat_soft)) * (0.78 * lum + 0.22 * bilat_lum)
+
+        spacing = 6 if design.detail == "sharp" else 8
+        hatch1 = ((x + 2.0 * y + (y // 13)) % spacing < 1.55).astype(np.float32)
+        hatch2 = ((2.0 * x - y + h) % (spacing + 1) < 1.45).astype(np.float32)
+        rng_s = np.random.default_rng(media.SEED)
+        grain = rng_s.normal(0.0, 1.0, (h, w)).astype(np.float32)
+
+        bs = design.base_style
+        skin_interior = np.clip(skin_soft - feat_soft, 0.0, 1.0)
+        clean_edge = edge_raw * (1.0 - 0.55 * skin_interior)
+        if bs == "sketch_line":
+            line = np.clip((clean_edge - 0.015) * 10.6, 0.0, 1.0)
+            dark = np.clip((0.50 - base_lum) * 1.38, 0.0, 1.0)
+            ink = np.clip(0.86 * line + 0.28 * hatch1 * dark + 0.16 * dark, 0.0, 1.0)
+        elif bs == "soft":
+            shade = np.clip((0.79 - (0.64 * base_lum + 0.36 * broad)) * 1.24, 0.0, 1.0)
+            line = np.clip((clean_edge - 0.020) * 7.8, 0.0, 1.0)
+            ink = np.clip(0.46 * shade + 0.48 * line + 0.18 * hatch1 * shade + 0.025 * np.abs(grain) * shade, 0.0, 1.0)
+        elif bs == "pencil" or design.texture == "grain":
+            shade = np.clip((0.82 - base_lum) * (1.56 if strong_mode else 1.40), 0.0, 1.0)
+            line = np.clip((clean_edge - 0.018) * 10.2, 0.0, 1.0)
+            charcoal = np.clip(np.abs(grain) * 0.10 * shade * (1.0 - 0.7 * skin_interior), 0.0, 0.20)
+            cross = np.clip(2.0 * shade - 0.84, 0.0, 1.0)
+            ink = np.clip(0.54 * shade + 0.76 * line + 0.28 * hatch1 * shade + 0.30 * hatch2 * cross + charcoal, 0.0, 1.0)
+        else:
+            shade = np.clip((0.75 - base_lum) * (1.48 if strong_mode else 1.34), 0.0, 1.0)
+            line = np.clip((clean_edge - 0.018) * 9.2, 0.0, 1.0)
+            local_ratio = np.clip(1.0 - lum / (broad + 0.004), 0.0, 1.0) * (1.0 - 0.85 * skin_interior)
+            cross = np.clip(2.0 * shade - 0.96, 0.0, 1.0)
+            ink = np.clip(
+                0.36 * shade + 0.74 * line + 0.15 * local_ratio
+                + 0.35 * hatch1 * shade + 0.26 * hatch2 * cross + 0.025 * np.abs(grain) * shade * (1.0 - 0.7 * skin_interior),
+                0.0, 1.0,
+            )
+
+        if design.detail == "soft":
+            ink = cv2.GaussianBlur(ink, (0, 0), 0.75)
+        ink *= fg_soft
+        max_ink = 0.83 if bs == "soft" else 0.92
+        gray_u8 = np.rint(255.0 * (1.0 - ink * max_ink)).clip(0, 255).astype(np.uint8)
+        return Image.fromarray(gray_u8).convert("RGB")
+
+    # 双遍保边平滑：去除照片毛孔噪点，同时完整保留眼神、唇线与发束轮廓
+    s1 = cv2.bilateralFilter(rgb.clip(0, 255).astype(np.uint8), 9, 32, 7)
+    smooth = cv2.bilateralFilter(s1, 9, 32, 7).astype(np.float32)
+    s_lum = (0.299 * smooth[:, :, 0] + 0.587 * smooth[:, :, 1] + 0.114 * smooth[:, :, 2]) / 255.0
+    s_local = cv2.GaussianBlur(s_lum, (0, 0), 1.4)
+    s_broad = cv2.GaussianBlur(s_lum, (0, 0), 6.5)
+    smooth_edge = np.maximum(0.0, np.maximum(s_broad - s_local, (s_local - s_lum) * edge_gain))
+
     left = np.asarray(design.primary_rgb or (33, 159, 215), dtype=np.float32)
     right = np.asarray(design.accent_rgb or (244, 94, 74), dtype=np.float32)
     radius = ((x / w - 0.36) ** 2 + ((y / h - 0.38) * h / w) ** 2) ** 0.5
+    bg = bg_soft[:, :, None]
 
     if design.medium == "comic":
         pattern = media._comic_paper(x, y, design.texture)[:, :, None]
         paper = np.where(pattern, left, right)
         if design.paper == "open":
-            paper = np.where((radius < 0.40)[:, :, None], paper, 255.0)
-        edges = cv2.Canny(smooth.astype(np.uint8), 55, 100) * (~(labels == 0))
-        result = ((1 - bg) * tone + bg * paper) * (1 - edges[:, :, None] / 400.0)
+            paper = np.where((radius < 0.41)[:, :, None], paper, np.array([252.0, 250.0, 245.0], dtype=np.float32))
+        if design.focus == "portrait":
+            paper = paper * 0.52 + 250.0 * 0.48
+
+        # 温和赛璐珞色阶归并，采用软膝高光压缩避免脸颊过曝惨白
+        q_lum = np.floor(s_lum * 5.5 + 0.5) / 5.5
+        cel_scale = (0.68 * s_lum + 0.32 * q_lum) / np.maximum(s_lum, 1e-3)
+        cel_rgb = smooth * np.clip(cel_scale[:, :, None], 0.80, 1.15)
+        cel_rgb = 255.0 * (cel_rgb / 255.0) / (1.0 + 0.08 * np.maximum(0.0, cel_rgb / 255.0 - 0.86))
+
+        # 仅在头发与衣物暗部融入少量漫画主题配色，保持面部肤色干净自然
+        non_face = (1.0 - np.clip(skin_soft + feat_soft, 0.0, 1.0))[:, :, None]
+        rim_mix = (0.24 if design.base_style == "bold" else 0.15) * non_face * np.clip(0.75 - s_lum, 0.0, 0.75)[:, :, None]
+        palette_mid = 0.55 * left + 0.45 * right
+        fg_rgb = (1.0 - rim_mix) * cel_rgb + rim_mix * palette_mid
+
+        # 基于平滑亮度的干净漫画墨线：消除脸颊雀斑/噪点碎墨，仅在轮廓、眉眼与发束落墨
+        skin_interior = np.clip(skin_soft - feat_soft, 0.0, 1.0)
+        clean_comic_edge = smooth_edge * (1.0 - 0.90 * skin_interior)
+        ink_mask = np.clip((clean_comic_edge - 0.018) * (11.2 if strong_mode else 9.0), 0.0, 1.0)
+        ink_color = left * 0.18 + np.array([18.0, 18.0, 24.0], dtype=np.float32)
+        fg_inked = fg_rgb * (1.0 - 0.78 * ink_mask[:, :, None]) + ink_color * (0.78 * ink_mask[:, :, None])
+        result = (1.0 - bg) * fg_inked + bg * paper
     else:
         rng = np.random.default_rng(media.SEED)
         field = np.zeros((h, w), dtype=np.float32)
         for scale, weight in ((1, 0.65), (3, 0.25), (9, 0.10)):
             noise = rng.standard_normal((10 * scale, 8 * scale)).astype(np.float32)
             field += weight * cv2.resize(noise, (w, h), interpolation=cv2.INTER_CUBIC)
-        warm = np.clip(x / w + field * 0.32, 0, 1)[:, :, None]
-        pigment = (1 - warm) * left + warm * right
-        wash = np.clip(0.24 + field * 0.65, 0, 0.95)[:, :, None]
+        warm = np.clip(x / w * 0.72 + 0.14 + field * 0.28, 0.0, 1.0)[:, :, None]
+        pigment = (1.0 - warm) * left + warm * right
+        wash = np.clip(0.24 + field * 0.62, 0.0, 0.92)[:, :, None]
         amount = wash
         if design.paper == "open":
-            amount = wash * np.clip((0.54 - radius) * 7, 0, 1)[:, :, None]
+            amount = wash * np.clip((0.55 - radius) * 5.2, 0.0, 1.0)[:, :, None]
         elif design.paper == "full":
-            amount = 0.46 + 0.54 * wash
+            amount = 0.42 + 0.54 * wash
+        if design.focus == "portrait":
+            amount = amount * 0.52
         if design.texture == "wet":
             pooled = cv2.GaussianBlur(amount[:, :, 0], (0, 0), 7)[:, :, None]
-            amount = np.clip(pooled + 1.8 * np.abs(amount - pooled), 0, 1)
+            amount = np.clip(pooled + 1.65 * np.abs(amount - pooled), 0.0, 1.0)
         elif design.texture == "dry":
             fibers = rng.standard_normal((h // 2, w // 9)).astype(np.float32)
             gaps = cv2.resize(fibers, (w, h), interpolation=cv2.INTER_CUBIC) > 0.64
-            amount = amount * (1 - 0.90 * gaps[:, :, None])
-        paper = 255 - amount * (255 - pigment)
-        surface = np.clip(tone * 1.15 + 8, 0, 255)
-        tint = np.clip(1 - gray, 0, 1) * (0.2 + wash * 0.55)
-        result = bg * paper + (1 - bg) * ((1 - tint) * surface + tint * pigment)
+            amount = amount * (1.0 - 0.88 * gaps[:, :, None])
+        paper = 255.0 - amount * (255.0 - pigment)
 
-    image = Image.fromarray(result.clip(0, 255).astype(np.uint8))
-    if design.base_style == "wash":
-        head = Image.fromarray(((labels > 0) & (labels <= 15)).astype(np.uint8) * 255)
-        wt = np.asarray(head.filter(ImageFilter.GaussianBlur(12)), dtype=float)[:, :, None] / 255.0
-        pixels = np.asarray(image, dtype=float) * (1 - 0.115 * wt) + np.array([4.0, 0.0, -2.0]) * wt
-        image = Image.fromarray(pixels.clip(0, 255).astype(np.uint8))
-    elif design.base_style == "bold":
-        pixels = (np.asarray(image, dtype=float) - 128) * 1.13 + 128
-        image = Image.fromarray(pixels.clip(0, 255).astype(np.uint8))
+        # 清透水彩肤色与水痕调子：不叠加过曝系数，面部保持温润气色，暗部与发束自然渗入主题水色
+        surface = np.clip(smooth * 0.93 + 19.0, 0.0, 252.0)
+        face_protect = np.clip(skin_soft + feat_soft, 0.0, 1.0)[:, :, None]
+        skin_interior = np.clip(skin_soft - feat_soft, 0.0, 1.0)
+        base_glaze = 0.32 if design.base_style == "wash" else 0.23
+        tint = base_glaze * (1.0 - 0.65 * face_protect) * np.clip(0.92 - s_lum, 0.06, 0.85)[:, :, None] * (0.45 + 0.55 * wash)
+        underdraw = 1.0 - 0.22 * np.clip((smooth_edge * (1.0 - 0.75 * skin_interior) - 0.020) * 8.0, 0.0, 1.0)[:, :, None]
+        fg_water = ((1.0 - tint) * surface + tint * pigment) * underdraw
+        result = bg * paper + (1.0 - bg) * fg_water
 
-    if any(getattr(design, k) for k in ("chroma", "contrast", "detail")) or design.focus == "portrait":
-        from .art import Direction
-        d = Direction(
-            chroma=design.chroma, contrast=design.contrast,
-            detail=design.detail, focus=design.focus,
-            palette="warm" if not any((design.chroma, design.contrast, design.detail, design.focus)) else None,
-        )
-        image = media._adjust(image, labels, d)
-    return image
+    # 温和执行饱和度、明暗与细节偏好，防止多重剪裁过曝
+    if design.chroma:
+        g_ch = (0.299 * result[:, :, 0] + 0.587 * result[:, :, 1] + 0.114 * result[:, :, 2])[:, :, None]
+        sat_k = 0.70 if design.chroma == "muted" else 1.18
+        result = g_ch + (result - g_ch) * sat_k
+    if design.contrast:
+        c_k = 0.90 if design.contrast == "soft" else 1.10
+        result = (result - 138.0) * (1.0 + fg_soft[:, :, None] * (c_k - 1.0)) + 138.0
+    if design.detail:
+        blurred = cv2.GaussianBlur(result, (0, 0), 1.6)
+        d_k = -0.35 if design.detail == "soft" else 0.42
+        result = result + fg_soft[:, :, None] * (result - blurred) * d_k
+
+    return Image.fromarray(np.rint(result).clip(0, 255).astype(np.uint8))
 
 
 def _custom_dot_paper(draft: Image.Image, primary: tuple[int, int, int], accent: tuple[int, int, int],
@@ -1011,22 +1112,60 @@ class Atelier:
         self._designs: dict[str, AtelierDesign] = {}
         self._latest_design_id: str | None = None
         self._qwen_cache: dict = {}
+        self._sample_cache: dict[int, bytes] = {}
         self._cuhk_loaded = False
         self._inpaint_pipe = None
         self._brush_net = _ForwardBrushNet(Path(__file__).resolve().parents[2])
 
-    def sample_portrait_path(self) -> Path | None:
+    def available_samples(self) -> list[dict]:
         base = self.workshop.baseline
         if base is None:
+            return []
+        found: list[dict] = []
+        for idx, (sid, label_text, rel, digest) in enumerate(PUBLIC_SAMPLES):
+            p = base.parent / rel
+            if p.is_file():
+                found.append({"index": idx, "id": sid, "label": label_text, "path": p, "sha256": digest})
+        return found
+
+    def sample_portrait_path(self, index: int = 0) -> Path | None:
+        samples = self.available_samples()
+        if not samples:
             return None
-        candidate = base.parent / "04_unet_face_cartoon/outputs/local-verified/01-liu_yifei/input.png"
-        return candidate if candidate.is_file() else None
+        chosen = samples[index % len(samples)]
+        return chosen["path"]
+
+    def sample_portrait_bytes(self, index: int = 0) -> bytes | None:
+        from .capture import capture
+
+        samples = self.available_samples()
+        if not samples:
+            return None
+        slot = index % len(samples)
+        if slot in self._sample_cache:
+            return self._sample_cache[slot]
+        item = samples[slot]
+        path: Path = item["path"]
+        raw = path.read_bytes()
+        if sha256(raw).hexdigest() != item["sha256"]:
+            raise ValueError("公开示例人像文件校验不匹配")
+        try:
+            aligned_img = capture(raw).image
+            buf = BytesIO()
+            aligned_img.save(buf, "PNG")
+            data = buf.getvalue()
+        except Exception:
+            data = raw
+        self._sample_cache[slot] = data
+        return data
 
     def catalog_options(self) -> dict:
+        samples = [{"index": i, "id": s["id"], "label": s["label"]} for i, s in enumerate(self.available_samples())]
         return {
             "presets": QUICK_PRESETS,
             "paper_tints": {k: {"label": v[0], "rgb": list(v[1])} for k, v in PAPER_TINTS.items()},
-            "has_sample": self.sample_portrait_path() is not None,
+            "has_sample": len(samples) > 0,
+            "samples": samples,
         }
 
     def get_design(self, design_id: str | None) -> AtelierDesign | None:
@@ -1090,6 +1229,7 @@ class Atelier:
         }
 
     def _ensure_painter_and_pipe(self):
+        from diffusers.utils import logging as diff_logging
         from . import media
         from .paint import Painter
 
@@ -1098,19 +1238,26 @@ class Atelier:
                 raise RuntimeError("未配置本地绘画模型资产")
             self.workshop._painter = Painter(self.workshop.baseline, self.workshop.parser)
         painter = self.workshop._painter
-        if painter.pipe is None:
-            assert self.workshop.baseline is not None
-            painter.pipe = media.load_pipeline(self.workshop.baseline)
-        if not self._cuhk_loaded and self.workshop.baseline is not None:
-            cuhk_dir = self.workshop.baseline / "outputs/repro-21/lora"
-            if (cuhk_dir / "pytorch_lora_weights.safetensors").is_file():
-                checked(cuhk_dir, "pytorch_lora_weights.safetensors", CUHK_LORA_SHA)
-                painter.pipe.load_lora_weights(
-                    str(cuhk_dir), adapter_name="cuhk",
-                    weight_name="pytorch_lora_weights.safetensors", local_files_only=True,
-                )
-                painter.pipe.disable_lora()
-                self._cuhk_loaded = True
+        prev_verbosity = diff_logging.get_verbosity()
+        try:
+            diff_logging.set_verbosity_error()
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", message=".*peft_config.*")
+                if painter.pipe is None:
+                    assert self.workshop.baseline is not None
+                    painter.pipe = media.load_pipeline(self.workshop.baseline)
+                if not self._cuhk_loaded and self.workshop.baseline is not None:
+                    cuhk_dir = self.workshop.baseline / "outputs/repro-21/lora"
+                    if (cuhk_dir / "pytorch_lora_weights.safetensors").is_file():
+                        checked(cuhk_dir, "pytorch_lora_weights.safetensors", CUHK_LORA_SHA)
+                        painter.pipe.load_lora_weights(
+                            str(cuhk_dir), adapter_name="cuhk",
+                            weight_name="pytorch_lora_weights.safetensors", local_files_only=True,
+                        )
+                        painter.pipe.disable_lora()
+                        self._cuhk_loaded = True
+        finally:
+            diff_logging.set_verbosity(prev_verbosity)
         return painter, painter.pipe
 
     def _ensure_inpaint_pipe(self):
@@ -1137,11 +1284,33 @@ class Atelier:
             adapter = base_cfg["fallback_adapter"]
 
         initial = _compose_custom_initial(photo, draft, labels, spec)
-        prompt = media.PROMPTS[spec.medium]
-        if spec.medium != "pencil" and spec.palette_name:
-            prompt = prompt.replace("turquoise and coral paint", "harmonious pigments").replace(
-                "vibrant yellow and red background", "graphic background"
+        if spec.medium == "pencil":
+            prompt = (
+                "a clean black and white hand drawn graphite pencil sketch portrait, "
+                "faithful facial likeness, expressive clean eyes, natural hair strokes, clean white drawing paper"
             )
+        else:
+            prompt = media.PROMPTS[spec.medium]
+            if spec.palette_name:
+                prompt = prompt.replace("turquoise and coral paint", "harmonious pigments").replace(
+                    "vibrant yellow and red background", "graphic background"
+                )
+
+        # 基于原照皮肤区实测亮度判断是否无胡须与眼镜，防止扩散先验把阴影/衣领误画成络腮胡或镜框
+        neg_extra: list[str] = []
+        if not np.any(labels == 3):
+            neg_extra.append("glasses, eyeglasses")
+        photo_lum = np.asarray(photo.convert("L"), dtype=np.float32) / 255.0
+        skin_mask = labels == 1
+        if int(skin_mask.sum()) > 400:
+            ys = np.flatnonzero(skin_mask.any(axis=1))
+            mid_y = int(0.55 * ys[0] + 0.45 * ys[-1])
+            upper_skin = skin_mask & (np.arange(labels.shape[0])[:, None] < mid_y)
+            lower_skin = skin_mask & (np.arange(labels.shape[0])[:, None] >= mid_y)
+            if upper_skin.any() and lower_skin.any():
+                if float(photo_lum[upper_skin].mean() - photo_lum[lower_skin].mean()) < 0.16:
+                    neg_extra.append("beard, mustache, goatee, facial hair, stubble")
+        negative_prompt = media.NEGATIVE + (", " + ", ".join(neg_extra) if neg_extra else "")
 
         strength = float(base_cfg["strength"])
         steps = int(base_cfg["steps"])
@@ -1149,35 +1318,27 @@ class Atelier:
             pipe.enable_lora()
             pipe.set_adapters([adapter], adapter_weights=[media.WEIGHT])
             image = None
-            chosen_seed = media.SEED
             for candidate_seed in (media.SEED, media.SEED + 7, media.SEED + 19):
                 res = pipe(
-                    image=initial, prompt=prompt, negative_prompt=media.NEGATIVE,
-                    strength=strength, num_inference_steps=steps, guidance_scale=media.GUIDANCE,
+                    image=initial, prompt=prompt, negative_prompt=negative_prompt,
+                    strength=strength, num_inference_steps=steps, guidance_scale=5.2,
                     generator=torch.Generator(device=pipe.device).manual_seed(candidate_seed),
                 )
                 if not (res.nsfw_content_detected and res.nsfw_content_detected[0]):
                     image = res.images[0]
-                    chosen_seed = candidate_seed
                     break
             if image is None:
                 return {"filtered": True, "artwork": None}
-
-            # 素描高强度精修时静默启用眼周结构保真（无眼镜遮挡且双眼可定位时生效）
-            if spec.medium == "pencil" and strength >= 0.55 and not np.any(labels == 3):
-                try:
-                    band = eye_band(labels)
-                    res_gentle = pipe(
-                        image=initial, prompt=prompt, negative_prompt=media.NEGATIVE,
-                        strength=EYE_STRENGTH, num_inference_steps=steps, guidance_scale=media.GUIDANCE,
-                        generator=torch.Generator(device=pipe.device).manual_seed(chosen_seed),
-                    )
-                    if not (res_gentle.nsfw_content_detected and res_gentle.nsfw_content_detected[0]):
-                        image = fuse_eyes(image, res_gentle.images[0], band)
-                except ValueError:
-                    pass
         finally:
             pipe.disable_lora()
+
+        # 眉眼唇核心神态柔和锚定：宽羽化掩膜避免交界痕迹，同时守护眼神光与嘴角神情不发生身份偏移
+        core_feat = Image.fromarray((np.isin(labels, (2, 4, 5, 6, 7, 10, 11, 12)).astype(np.uint8) * 255)).filter(
+            ImageFilter.GaussianBlur(5.5)
+        )
+        feat_w = (np.asarray(core_feat, dtype=np.float32)[:, :, None] / 255.0) * (0.24 if spec.medium == "pencil" else 0.20)
+        blended_arr = np.rint((1.0 - feat_w) * np.asarray(image, dtype=np.float32) + feat_w * np.asarray(initial, dtype=np.float32))
+        image = Image.fromarray(blended_arr.clip(0, 255).astype(np.uint8))
 
         if spec.medium == "pencil" and spec.paper_tint != "pure":
             image = _tint_sketch_paper(image, spec.paper_tint)
@@ -1186,14 +1347,20 @@ class Atelier:
         direct = parse(painter.parser, image)
         mixed = parse(painter.parser, Image.blend(photo, image, mix))
         hair, lock, background, info = layer_masks(image, labels, direct, mixed)
-        extra = None
         if spec.medium == "comic" and spec.texture == "dots" and spec.paper != "open" and spec.primary_rgb and spec.accent_rgb:
             cand = _custom_dot_paper(image, spec.primary_rgb, spec.accent_rgb, labels, mixed, direct, background, lock)
             if cand.any():
-                extra = cand
-                background = background | cand  # 静默合入经相位校验通过的安全网点背景，免除前台二次审批
+                background = (background | cand) & ~hair & ~lock
         if not info["ready"]:
-            hair = np.zeros_like(hair)
+            # 低噪保真精修与原配准照片严格同坐标：浅金发或疏朗速写在成图解析器下偏亮时，回退至原照安全发区
+            safe_photo_hair = np.asarray(
+                Image.fromarray((labels == 13).astype(np.uint8)).filter(ImageFilter.MinFilter(5)), dtype=bool
+            ) & ~lock & ~background
+            if int(safe_photo_hair.sum()) >= int(0.01 * labels.size):
+                hair = safe_photo_hair
+            else:
+                hair = np.zeros_like(hair)
+        extra = None
 
         root_frame = source_meta.get("root_frame_id") or source_meta["frame_id"]
         canvas_source = {

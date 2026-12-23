@@ -195,11 +195,12 @@ def create_app(workshop: Workshop, *, models: Path | None = None, port: int = 87
         return {**routes(), "styles": workshop.styles(), "atelier": atelier.catalog_options()}
 
     @app.get("/v1/sample")
-    def sample_portrait():
-        sample = atelier.sample_portrait_path()
-        if sample is None:
+    def sample_portrait(index: int = 0):
+        data = atelier.sample_portrait_bytes(index)
+        if data is None:
             raise FileNotFoundError("未找到本机示例人像")
-        return Response(sample.read_bytes(), media_type="image/png")
+        media_type = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+        return Response(data, media_type=media_type)
 
     @app.post("/v1/atelier/design")
     def atelier_design(data: AtelierDesignInput):

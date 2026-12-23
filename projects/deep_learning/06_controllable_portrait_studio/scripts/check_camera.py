@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright  # ty: ignore[import-not-found]
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PNG = ROOT.parent / "04_unet_face_cartoon/outputs/local-verified/01-liu_yifei/input.png"
+SAMPLE_PNG = ROOT.parent / "04_unet_face_cartoon/data/public/eileen_collins.jpg"
 
 
 def _free_port() -> int:
@@ -41,7 +41,8 @@ def _build_y4m_from_image(venv_python: Path, image_path: Path, y4m_out: Path) ->
     code = (
         "from pathlib import Path\n"
         "from PIL import Image\n"
-        f"src = Image.open(r'{image_path}').convert('RGB')\n"
+        "from portrait_studio.capture import capture\n"
+        f"src = capture(Path(r'{image_path}')).image\n"
         "w, h = 480, 600\n"
         "k = max(w / src.width, h / src.height)\n"
         "resized = src.resize((round(src.width * k), round(src.height * k)), Image.Resampling.BICUBIC)\n"
@@ -120,9 +121,12 @@ def main() -> None:
                 page.set_default_timeout(15000)
 
                 page.goto(f"http://127.0.0.1:{port}/studio/")
-                page.wait_for_function("document.querySelectorAll('#style-strip button').length >= 5")
+                page.wait_for_function("document.querySelectorAll('#style-strip button').length === 8")
                 page.wait_for_function("document.querySelectorAll('#create-bubbles .inspire-chip').length >= 4")
                 page.wait_for_function("document.querySelector('#create-veil').hidden")
+                assert page.evaluate(
+                    "document.querySelector('#style-strip').scrollWidth <= document.querySelector('#style-strip').clientWidth"
+                )
                 assert page.evaluate("document.querySelector('#video').srcObject === null")
 
                 # 0. 检查模型浮层与气泡角标填入交互
@@ -149,22 +153,34 @@ def main() -> None:
                 page.keyboard.press("Escape")
                 assert page.evaluate("document.querySelector('#model-popover').hidden")
 
-                # 验证气泡右上角 ↗ 填入输入框微调不直接提交
+                # 验证气泡右上角 ↗ 填入输入框微调不直接提交，且点击气泡后整组气泡保持稳定不跳变
+                initial_bubbles = page.evaluate(
+                    "[...document.querySelectorAll('#create-bubbles .chip-text')].map(el => el.textContent)"
+                )
                 page.click("#create-bubbles .inspire-chip .chip-fill")
                 assert page.evaluate("document.querySelector('#create-input').value.length >= 6")
                 page.fill("#create-input", "")
+                page.click("#create-bubbles .inspire-chip")
+                page.wait_for_function("document.querySelector('#design-card').dataset.loading === 'false'")
+                after_click_bubbles = page.evaluate(
+                    "[...document.querySelectorAll('#create-bubbles .chip-text')].map(el => el.textContent)"
+                )
+                assert after_click_bubbles == initial_bubbles
+                assert page.evaluate(
+                    "document.querySelector('#create-bubbles .inspire-chip').dataset.active === 'true'"
+                )
 
                 # 1. 开启虚拟摄像头，确认无音频轨道且原画面 ⇄ 风格预览可双向秒切
                 page.click("#btn-camera")
                 page.wait_for_function("document.querySelector('#create-badge').textContent === '实时取景'")
                 assert page.evaluate("document.querySelector('#video').srcObject.getAudioTracks().length === 0")
-                page.click("#style-strip button[data-id='original']")
+                page.click("#btn-orig-toggle")
                 assert page.evaluate(
-                    "document.querySelector(\"#style-strip button[data-id='original']\").getAttribute('aria-pressed') === 'true'"
+                    "document.querySelector('#btn-orig-toggle').getAttribute('aria-pressed') === 'true'"
                 )
                 page.click("#design-card")
                 assert page.evaluate(
-                    "document.querySelector(\"#style-strip button[data-id='original']\").getAttribute('aria-pressed') === 'false'"
+                    "document.querySelector('#btn-orig-toggle').getAttribute('aria-pressed') === 'false'"
                 )
 
                 # 2. 自然语言驱动实时风格预览（先定在清雅素描，再依次切松绿水彩 -> 抽象秋日意境 -> 古典暖纸素描）
@@ -209,22 +225,34 @@ def main() -> None:
                 if args.paint and y4m is not None:
                     page.set_default_timeout(120000)
                     page.click("#btn-paint")
-                    page.wait_for_function("!document.querySelector('#view-edit').hidden")
+                    page.wait_for_function(
+                        "!document.querySelector('#view-edit').hidden && document.querySelector('#edit-veil').hidden"
+                    )
                     assert page.evaluate("document.querySelector('#video').srcObject === null")
                     page.wait_for_function("document.querySelectorAll('#edit-bubbles .inspire-chip').length >= 3")
 
                     page.fill("#edit-input", "顺着发束添一层细腻的铅笔排线")
                     page.press("#edit-input", "Enter")
-                    page.wait_for_function("!document.querySelector('#decision-bar').hidden")
+                    page.wait_for_function(
+                        "!document.querySelector('#decision-bar').hidden && document.querySelector('#edit-veil').hidden"
+                    )
                     assert page.is_visible("#split-line")
                     page.click("#btn-confirm-edit")
-                    page.wait_for_function("document.querySelector('#edit-version-pill').textContent === 'V1'")
+                    page.wait_for_function(
+                        "document.querySelector('#edit-version-pill').textContent === 'V1' && "
+                        "document.querySelector('#edit-veil').hidden"
+                    )
 
                     page.fill("#edit-input", "把刚才这些发丝画细 35%，保持间距不变")
                     page.press("#edit-input", "Enter")
-                    page.wait_for_function("!document.querySelector('#decision-bar').hidden")
+                    page.wait_for_function(
+                        "!document.querySelector('#decision-bar').hidden && document.querySelector('#edit-veil').hidden"
+                    )
                     page.click("#btn-confirm-edit")
-                    page.wait_for_function("document.querySelector('#edit-version-pill').textContent === 'V2'")
+                    page.wait_for_function(
+                        "document.querySelector('#edit-version-pill').textContent === 'V2' && "
+                        "document.querySelector('#edit-veil').hidden"
+                    )
 
                     page.click("#btn-undo")
                     page.wait_for_function("document.querySelector('#edit-version-pill').textContent === 'V1'")

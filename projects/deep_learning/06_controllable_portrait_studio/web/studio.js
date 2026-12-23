@@ -41,7 +41,11 @@ const state = {
   adviserMap: {},
   decisionMap: {},
   presets: [],
+  samples: [],
+  sampleIndex: 0,
+  preparedFrameToken: null,
   activePresetId: "sketch_artist",
+  activeCreateBubble: "",
   previewOriginal: false,
   designId: null,
   designMeta: null,
@@ -49,11 +53,15 @@ const state = {
   designing: false,
   createHistory: [],
   createTurn: 0,
+  hoveringCreateBubbles: false,
+  deferredCreateItems: null,
   works: [],
   currentWorkId: null,
   workState: null,
   editHistory: [],
   editTurn: 0,
+  hoveringEditBubbles: false,
+  deferredEditItems: null,
   busy: false,
   holdingOriginal: false,
   alignedUrl: "",
@@ -117,6 +125,11 @@ async function preloadImage(url) {
   }
 }
 
+async function dataUrlToBlob(dataUrl) {
+  const resp = await fetch(dataUrl);
+  return resp.blob();
+}
+
 function triggerReveal(el, cls = "revealing") {
   if (!el) return;
   el.classList.remove(cls);
@@ -133,6 +146,7 @@ const camera = createCameraController({
     if (status.busy) $("create-badge").textContent = status.busy;
   },
   onFrameReady({ kind, live, canPaint }) {
+    if (live) state.preparedFrameToken = null;
     $("camera-label").textContent = live ? "关相机" : "相机";
     $("btn-camera").setAttribute("aria-pressed", String(live));
     $("create-badge").textContent = live
@@ -145,6 +159,26 @@ const camera = createCameraController({
     $("btn-paint").disabled = state.busy || state.designing || !canPaint;
   },
 });
+
+async function loadAndAlignUserPhoto(fileOrBlob) {
+  state.preparedFrameToken = null;
+  setStageVeil("create", true, "端详与配准人像…");
+  try {
+    const frozen = await request("/frames", fileOrBlob);
+    if (frozen?.aligned) {
+      const alignedBlob = await dataUrlToBlob(frozen.aligned);
+      const ok = await camera.loadBlob(alignedBlob, "photo");
+      if (ok) state.preparedFrameToken = frozen.frame;
+      return;
+    }
+    await camera.loadBlob(fileOrBlob, "photo");
+  } catch (err) {
+    await camera.loadBlob(fileOrBlob, "photo");
+    showToast(err.message);
+  } finally {
+    setStageVeil("create", false);
+  }
+}
 
 function setDots(container, colors) {
   const [c1, c2] = colors && colors.length >= 2 ? colors : ["#2c2b29", "#f4f1ea"];
@@ -199,32 +233,14 @@ function switchView(nextView) {
   history.replaceState(null, "", nextView === "edit" ? "#edit" : "#create");
 }
 
-function renderFilmstrip() {
+function renderStyleGrid() {
   const strip = $("style-strip");
   strip.replaceChildren();
-
-  const origBtn = document.createElement("button");
-  origBtn.type = "button";
-  origBtn.className = "style-pill";
-  origBtn.dataset.id = "original";
-  origBtn.textContent = "原画面";
-  origBtn.setAttribute("aria-pressed", String(state.previewOriginal));
-  origBtn.onclick = () => {
-    if (state.previewOriginal && state.designMeta) {
-      state.previewOriginal = false;
-      camera.setPreviewParams(state.designMeta.preview_params);
-    } else {
-      state.previewOriginal = true;
-      camera.setPreviewParams({ medium: "original" });
-    }
-    syncFilmstripSelection();
-  };
-  strip.append(origBtn);
 
   for (const preset of state.presets) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "style-pill";
+    btn.className = "style-tile";
     btn.dataset.id = preset.id;
     const dots = document.createElement("span");
     dots.className = "dual-dots";
@@ -234,18 +250,27 @@ function renderFilmstrip() {
     txt.textContent = preset.label;
     btn.append(dots, txt);
     btn.setAttribute("aria-pressed", String(!state.previewOriginal && state.activePresetId === preset.id));
-    btn.onclick = () => applyDesignText(preset.id, { fromPreset: preset.id });
+    btn.onclick = () => {
+      state.activeCreateBubble = "";
+      syncActiveCreateBubble();
+      applyDesignText(preset.id, { fromPreset: preset.id });
+    };
     strip.append(btn);
   }
 }
 
-function syncFilmstripSelection() {
+function syncStyleSelection() {
+  $("btn-orig-toggle").setAttribute("aria-pressed", String(state.previewOriginal));
   $("design-card").dataset.clickable = String(state.previewOriginal && Boolean(state.designMeta));
   for (const btn of $("style-strip").children) {
-    const active = btn.dataset.id === "original"
-      ? state.previewOriginal
-      : (!state.previewOriginal && btn.dataset.id === state.activePresetId);
+    const active = !state.previewOriginal && btn.dataset.id === state.activePresetId;
     btn.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function syncActiveCreateBubble() {
+  for (const chip of $("create-bubbles").querySelectorAll(".inspire-chip")) {
+    chip.dataset.active = String(Boolean(state.activeCreateBubble) && chip.dataset.text === state.activeCreateBubble);
   }
 }
 
@@ -292,15 +317,17 @@ function updateDesignCard(proposal, { animate = true } = {}) {
   );
   if (animate) triggerReveal($("design-card"), "card-refresh");
   camera.setPreviewParams(proposal.preview_params, { transition: animate });
-  syncFilmstripSelection();
+  syncStyleSelection();
 }
 
-function renderBubbles(container, items, onPick, inputEl) {
+function renderBubbles(container, items, onPick, inputEl, { activeText = "" } = {}) {
   container.replaceChildren(
     ...items.map((item, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "inspire-chip";
+      btn.dataset.text = item.text;
+      btn.dataset.active = String(Boolean(activeText) && item.text === activeText);
       btn.style.setProperty("--i", String(idx));
 
       const main = document.createElement("span");
@@ -339,11 +366,30 @@ function renderBubbles(container, items, onPick, inputEl) {
   );
 }
 
-async function refreshCreateSuggestions({ useLlm = false } = {}) {
+function commitCreateBubbles(items) {
+  state.activeCreateBubble = "";
+  renderBubbles(
+    $("create-bubbles"),
+    items,
+    txt => {
+      state.activeCreateBubble = txt;
+      syncActiveCreateBubble();
+      applyDesignText(txt);
+    },
+    $("create-input"),
+    { activeText: state.activeCreateBubble },
+  );
+}
+
+function commitEditBubbles(items) {
+  renderBubbles($("edit-bubbles"), items, txt => runEditAction(txt), $("edit-input"));
+}
+
+async function refreshCreateSuggestions({ useLlm = false, manual = false } = {}) {
   const btn = $("btn-refresh-create");
   const cloud = $("create-bubbles");
   btn.classList.add("spinning");
-  if (useLlm) cloud.dataset.loading = "true";
+  if (manual && useLlm) cloud.dataset.loading = "true";
   try {
     const res = await request("/suggestions", {
       mode: "create",
@@ -352,9 +398,14 @@ async function refreshCreateSuggestions({ useLlm = false } = {}) {
       adviser: state.adviser,
       turn: state.createTurn++,
       use_llm: useLlm,
-    }, { priority: false });
+    }, { priority: manual });
     if (res?.items) {
-      renderBubbles(cloud, res.items, txt => applyDesignText(txt), $("create-input"));
+      if (!manual && state.hoveringCreateBubbles) {
+        state.deferredCreateItems = res.items;
+      } else {
+        state.deferredCreateItems = null;
+        commitCreateBubbles(res.items);
+      }
     }
   } catch {
     // 后台灵感刷新失败不打断用户当前取景
@@ -364,13 +415,13 @@ async function refreshCreateSuggestions({ useLlm = false } = {}) {
   }
 }
 
-async function refreshEditSuggestions({ useLlm = false } = {}) {
+async function refreshEditSuggestions({ useLlm = false, manual = false } = {}) {
   if (!state.currentWorkId) return;
   const workId = state.currentWorkId;
   const btn = $("btn-refresh-edit");
   const cloud = $("edit-bubbles");
   btn.classList.add("spinning");
-  if (useLlm) cloud.dataset.loading = "true";
+  if (manual && useLlm) cloud.dataset.loading = "true";
   try {
     const res = await request("/suggestions", {
       mode: "edit",
@@ -379,9 +430,14 @@ async function refreshEditSuggestions({ useLlm = false } = {}) {
       adviser: state.adviser,
       turn: state.editTurn++,
       use_llm: useLlm,
-    }, { priority: false });
+    }, { priority: manual });
     if (res?.items && state.currentWorkId === workId) {
-      renderBubbles(cloud, res.items, txt => runEditAction(txt), $("edit-input"));
+      if (!manual && state.hoveringEditBubbles) {
+        state.deferredEditItems = res.items;
+      } else {
+        state.deferredEditItems = null;
+        commitEditBubbles(res.items);
+      }
     }
   } catch {
     // 静默容错
@@ -423,7 +479,7 @@ async function applyDesignText(text, { fromPreset = null } = {}) {
       state.createHistory = [];
     } else {
       state.createHistory.push(clean);
-      refreshCreateSuggestions({ useLlm: state.adviser !== "rules" });
+      // 保持当前灵感气泡原位不自动跳变；仅在用户主动点右上角 ↻ 时才换新一组
     }
     return true;
   } catch (err) {
@@ -441,6 +497,7 @@ async function applyDesignText(text, { fromPreset = null } = {}) {
 
 async function freezeAndPaint() {
   if (state.busy || state.designing) return;
+  const wasLive = camera.isLive();
   let blob;
   try {
     blob = await camera.captureRawBlob();
@@ -459,12 +516,34 @@ async function freezeAndPaint() {
       });
       updateDesignCard(initPlan, { animate: false });
     }
-    const frozen = await request("/frames", blob);
+    let frameToken = !wasLive ? state.preparedFrameToken : null;
+    if (!frameToken) {
+      const frozen = await request("/frames", blob);
+      frameToken = frozen.frame;
+      state.preparedFrameToken = frameToken;
+    }
+
     setBusy(true, "勾勒结构起稿…", { veil: "create" });
-    const draftRes = await request("/atelier/draft", {
-      frame: frozen.frame,
-      design_id: state.designId,
-    });
+    let draftRes;
+    try {
+      draftRes = await request("/atelier/draft", {
+        frame: frameToken,
+        design_id: state.designId,
+      });
+    } catch (err) {
+      if (err.reason === "stale_frame") {
+        const refrozen = await request("/frames", blob);
+        frameToken = refrozen.frame;
+        state.preparedFrameToken = frameToken;
+        draftRes = await request("/atelier/draft", {
+          frame: frameToken,
+          design_id: state.designId,
+        });
+      } else {
+        throw err;
+      }
+    }
+
     let draftShownAt = 0;
     if (draftRes?.draft) {
       await preloadImage(draftRes.draft);
@@ -472,10 +551,9 @@ async function freezeAndPaint() {
       overlay.hidden = false;
       draftShownAt = performance.now();
     }
-    // 起稿浮现后退去重雾，仅在画布下沿保留轻柔水墨呼吸标，让用户清晰看见落笔起稿到成画的过渡
     setBusy(true, "落笔晕染成画…", { veil: "create", transparentVeil: Boolean(draftRes?.draft) });
     const created = await request("/atelier/create", {
-      frame: frozen.frame,
+      frame: frameToken,
       design_id: state.designId,
     });
     if (created.filtered || !created.artwork) {
@@ -620,7 +698,7 @@ function renderWorkHeader(ws) {
   renderSiblings(ws.siblings, ws.id);
 }
 
-async function openArtwork(workId, { transitionLabel = "展开画卷…" } = {}) {
+async function openArtwork(workId, { transitionLabel = "展开画卷…", refreshSuggestions = true } = {}) {
   const seq = ++state.viewSeq;
   state.currentWorkId = workId;
   switchView("edit");
@@ -655,9 +733,12 @@ async function openArtwork(workId, { transitionLabel = "展开画卷…" } = {})
       state.candidateUrl = setBlobSlot("art:candidate", null);
     }
 
+    if (refreshSuggestions && !ws.pending_id) {
+      await refreshEditSuggestions({ useLlm: false, manual: false });
+      if (seq !== state.viewSeq) return;
+    }
     renderWorkHeader(ws);
     syncCompareStage({ animateReveal: true });
-    refreshEditSuggestions({ useLlm: false });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -704,13 +785,13 @@ async function runEditAction(text) {
       state.editHistory.push(clean);
       appendFeedBubble(res.message, "studio");
       await loadWorksIndex();
-      await openArtwork(res.artwork, { transitionLabel: `展开「${res.title || "新风格"}」…` });
+      await openArtwork(res.artwork, { transitionLabel: `展开「${res.title || "新风格"}」…`, refreshSuggestions: true });
       return true;
     }
     if (res.status === "preview" && res.candidate) {
       state.editHistory.push(clean);
       appendFeedBubble(res.summary || res.message, "studio");
-      await openArtwork(workId, { transitionLabel: "呈递试画对比…" });
+      await openArtwork(workId, { transitionLabel: "呈递试画对比…", refreshSuggestions: false });
       if (res.summary) $("decision-text").textContent = res.summary;
       return true;
     }
@@ -733,10 +814,8 @@ async function confirmCandidate() {
   try {
     await request(`/works/${state.currentWorkId}/confirm`, { candidate: ws.pending_id });
     await loadWorksIndex();
-    await openArtwork(state.currentWorkId, { transitionLabel: "落版定稿…" });
-    if (state.adviser !== "rules") {
-      refreshEditSuggestions({ useLlm: true });
-    }
+    // 落版后仅用毫秒级本地状态感知池同步更新一次推荐句，绝不后台异步延迟顶替
+    await openArtwork(state.currentWorkId, { transitionLabel: "落版定稿…", refreshSuggestions: true });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -750,7 +829,7 @@ async function cancelCandidate() {
   setBusy(true, "收起试画…", { veil: "edit" });
   try {
     await request(`/works/${state.currentWorkId}/cancel`, { candidate: ws.pending_id });
-    await openArtwork(state.currentWorkId, { transitionLabel: "收起试画…" });
+    await openArtwork(state.currentWorkId, { transitionLabel: "收起试画…", refreshSuggestions: false });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -766,7 +845,7 @@ async function undoVersion() {
     await request(`/works/${state.currentWorkId}/undo`, { base: ws.current });
     appendFeedBubble("已退回上一版画稿", "studio");
     await loadWorksIndex();
-    await openArtwork(state.currentWorkId, { transitionLabel: "退回上一笔…" });
+    await openArtwork(state.currentWorkId, { transitionLabel: "退回上一笔…", refreshSuggestions: true });
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -834,7 +913,6 @@ async function openDrawer() {
       openArtwork(item.id, { transitionLabel: `展开「${item.title}」…` });
     };
     grid.append(card);
-    // 顺序串行加载缩略图，就绪后柔和渐显
     request(`/atelier/works/${item.id}/layer?kind=current`, undefined, { priority: false })
       .then(async blob => {
         if (blob && !$("works-drawer").hidden) {
@@ -878,8 +956,7 @@ function bindEvents() {
     state.adviser = ev.target.value;
     syncModelStatusHint();
     showToast(`设计模型已切换为「${PROVIDER_LABELS[state.adviser] || state.adviser}」`, 1600);
-    if (state.view === "create") refreshCreateSuggestions({ useLlm: state.adviser !== "rules" });
-    else refreshEditSuggestions({ useLlm: state.adviser !== "rules" });
+    // 切换模型不自动顶掉当前屏幕上的推荐气泡，待用户主动点 ↻ 时按新模型换新
   };
   $("select-decision").onchange = ev => {
     state.decision = ev.target.value;
@@ -888,28 +965,67 @@ function bindEvents() {
     showToast(label, 1600);
   };
 
-  // 点击配方微标卡可从「原画面」秒切回当前设计好的画风预览
+  // 画框顶角「原画面」双向切换 + 点击配方卡切回风格预览
+  $("btn-orig-toggle").onclick = () => {
+    if (state.previewOriginal && state.designMeta) {
+      state.previewOriginal = false;
+      camera.setPreviewParams(state.designMeta.preview_params);
+    } else {
+      state.previewOriginal = true;
+      camera.setPreviewParams({ medium: "original" });
+    }
+    syncStyleSelection();
+  };
   $("design-card").onclick = () => {
     if (state.previewOriginal && state.designMeta) {
       state.previewOriginal = false;
       camera.setPreviewParams(state.designMeta.preview_params);
-      syncFilmstripSelection();
+      syncStyleSelection();
     }
   };
+
+  // 气泡区指针悬停锁定保护
+  const cBubbles = $("create-bubbles");
+  cBubbles.addEventListener("pointerenter", () => { state.hoveringCreateBubbles = true; });
+  cBubbles.addEventListener("pointerleave", () => {
+    state.hoveringCreateBubbles = false;
+    if (state.deferredCreateItems) {
+      const pending = state.deferredCreateItems;
+      state.deferredCreateItems = null;
+      commitCreateBubbles(pending);
+    }
+  });
+
+  const eBubbles = $("edit-bubbles");
+  eBubbles.addEventListener("pointerenter", () => { state.hoveringEditBubbles = true; });
+  eBubbles.addEventListener("pointerleave", () => {
+    state.hoveringEditBubbles = false;
+    if (state.deferredEditItems) {
+      const pending = state.deferredEditItems;
+      state.deferredEditItems = null;
+      commitEditBubbles(pending);
+    }
+  });
 
   $("btn-camera").onclick = () => camera.toggleCamera();
   $("btn-upload").onclick = () => $("file-input").click();
   $("file-input").onchange = async ev => {
     const file = ev.target.files?.[0];
     ev.target.value = "";
-    if (file) await camera.loadBlob(file, "photo");
+    if (file) await loadAndAlignUserPhoto(file);
   };
 
   $("btn-sample").onclick = async () => {
+    if (state.samples.length > 1) {
+      state.sampleIndex = (state.sampleIndex + 1) % state.samples.length;
+    }
+    state.preparedFrameToken = null;
+    const meta = state.samples[state.sampleIndex];
     setStageVeil("create", true, "载入示例人像…");
     try {
-      const sampleBlob = await request("/sample");
+      const sampleBlob = await request(`/sample?index=${state.sampleIndex}`);
       await camera.loadBlob(sampleBlob, "sample");
+      if (meta?.label) showToast(`已载入：${meta.label}`, 1700);
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -917,7 +1033,7 @@ function bindEvents() {
     }
   };
 
-  // 拖拽与剪贴板 Ctrl+V 粘贴人像照片
+  // 拖拽与剪贴板 Ctrl+V 粘贴人像照片（自动对齐到成画一致构图）
   const mat = $("create-mat");
   mat.addEventListener("dragover", ev => {
     ev.preventDefault();
@@ -928,7 +1044,7 @@ function bindEvents() {
     ev.preventDefault();
     mat.dataset.drop = "false";
     const file = ev.dataTransfer?.files?.[0];
-    if (file) await camera.loadBlob(file, "photo");
+    if (file) await loadAndAlignUserPhoto(file);
   });
   window.addEventListener("paste", async ev => {
     if (state.view !== "create") return;
@@ -938,8 +1054,8 @@ function bindEvents() {
         const blob = item.getAsFile();
         if (blob) {
           ev.preventDefault();
-          await camera.loadBlob(blob, "photo");
-          showToast("已从剪贴板载入照片", 1600);
+          await loadAndAlignUserPhoto(blob);
+          showToast("已从剪贴板载入并配准人像", 1600);
           break;
         }
       }
@@ -957,11 +1073,14 @@ function bindEvents() {
       showToast("正在构思或落笔中，请稍候");
       return;
     }
+    state.activeCreateBubble = "";
+    syncActiveCreateBubble();
     input.value = "";
     const ok = await applyDesignText(text);
     if (!ok && !input.value) input.value = text;
   };
-  $("btn-refresh-create").onclick = () => refreshCreateSuggestions({ useLlm: state.adviser !== "rules" });
+  $("btn-refresh-create").onclick = () =>
+    refreshCreateSuggestions({ useLlm: state.adviser !== "rules", manual: true });
 
   $("edit-form").onsubmit = async ev => {
     ev.preventDefault();
@@ -979,7 +1098,8 @@ function bindEvents() {
     input.value = "";
     await runEditAction(text);
   };
-  $("btn-refresh-edit").onclick = () => refreshEditSuggestions({ useLlm: state.adviser !== "rules" });
+  $("btn-refresh-edit").onclick = () =>
+    refreshEditSuggestions({ useLlm: state.adviser !== "rules", manual: true });
 
   $("btn-confirm-edit").onclick = confirmCandidate;
   $("btn-cancel-edit").onclick = cancelCandidate;
@@ -1056,9 +1176,10 @@ async function bootstrap() {
   try {
     const opts = await request("/options");
     state.presets = opts.atelier?.presets || [];
+    state.samples = opts.atelier?.samples || [];
     state.adviserMap = opts.advisers || {};
     state.decisionMap = opts.decisions || {};
-    renderFilmstrip();
+    renderStyleGrid();
 
     const advSelect = $("select-adviser");
     advSelect.replaceChildren();
@@ -1094,12 +1215,12 @@ async function bootstrap() {
 
     if (opts.atelier?.has_sample) {
       $("btn-sample").hidden = false;
-      const sampleBlob = await request("/sample");
+      const sampleBlob = await request("/sample?index=0");
       await camera.loadBlob(sampleBlob, "sample");
     }
 
     await loadWorksIndex();
-    await refreshCreateSuggestions({ useLlm: false });
+    await refreshCreateSuggestions({ useLlm: false, manual: false });
 
     if (location.hash === "#edit" && state.works.length > 0) {
       await openArtwork(state.works[0].id);

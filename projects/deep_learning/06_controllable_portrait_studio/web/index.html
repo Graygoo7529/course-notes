@@ -42,7 +42,7 @@
     </button>
     <div class="popover-anchor">
       <button type="button" id="btn-models" class="icon-btn" title="模型选择" aria-label="模型选择" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
         <span id="model-active-dot" class="active-dot" hidden></span>
       </button>
       <div id="model-popover" class="popover" hidden>
@@ -81,7 +81,11 @@
           <div class="stage-top">
             <span id="create-badge" class="glass-pill">待选人像</span>
             <div class="stage-tools">
-              <button type="button" id="btn-sample" class="glass-btn" hidden title="载入示例人像">
+              <button type="button" id="btn-orig-toggle" class="glass-btn" data-id="original" aria-pressed="false" title="切换查看原画面与风格预览">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>原画面</span>
+              </button>
+              <button type="button" id="btn-sample" class="glass-btn" hidden title="切换公开授权示例人像">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-4 12.5-4 14 0"/></svg>
                 <span>示例</span>
               </button>
@@ -98,8 +102,6 @@
           </div>
         </div>
       </div>
-
-      <div id="style-strip" class="filmstrip" role="toolbar" aria-label="画风实时快切"></div>
 
       <div class="primary-row">
         <button type="button" id="btn-paint" class="stamp-btn">
@@ -123,9 +125,17 @@
         </div>
       </div>
 
+      <div class="style-panel">
+        <div class="inspire-head">
+          <span>画风基底</span>
+          <span class="sub-note">素描四韵 · 设色四韵</span>
+        </div>
+        <div id="style-strip" class="style-grid" role="toolbar" aria-label="画风基底选择"></div>
+      </div>
+
       <div class="inspire-box">
         <div class="inspire-head">
-          <span>灵感气泡</span>
+          <span>意境灵感</span>
           <button type="button" id="btn-refresh-create" class="ghost-icon" title="换一组灵感" aria-label="换一组灵感">
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>

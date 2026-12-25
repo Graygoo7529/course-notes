@@ -71,6 +71,7 @@ class AtelierDesignAndSuggestionTest(unittest.TestCase):
                 {"slot": "stroke_build", "text": "在暗部发束间轻铺一层灵动排线"},
                 {"slot": "glaze_watercolor", "text": "给素描发丝染上一缕清透水色"},
                 {"slot": "paper_warm", "text": "铺一张温润的古典暖米素描纸"},
+                {"slot": "stroke_build", "text": "让眼睛更亮一点"},
                 {"slot": "stroke_build", "text": "给人物戴上墨镜并张嘴微笑"},
             ]
         }
@@ -82,6 +83,7 @@ class AtelierDesignAndSuggestionTest(unittest.TestCase):
         self.assertTrue(any(it["text"] == "在暗部发束间轻铺一层灵动排线" and it["tag"] == "笔触" for it in llm_edit["items"]))
         self.assertTrue(any(it["text"] == "给素描发丝染上一缕清透水色" and it["tag"] == "罩染" for it in llm_edit["items"]))
         self.assertFalse(any("墨镜" in it["text"] for it in llm_edit["items"]))
+        self.assertFalse(any("眼睛更亮" in it["text"] for it in llm_edit["items"]))
 
     def test_natural_sidehair_and_expanded_edit_normalization(self) -> None:
         g1 = _parse_natural_sidehair("两侧头发留到下巴，从耳下开始自然波浪")
@@ -121,6 +123,20 @@ class AtelierEditingLifecycleTest(unittest.TestCase):
         Image.fromarray(canvas.base).save(self.root / self.work_id / "aligned.png")
         Image.fromarray(canvas.base).save(self.root / self.work_id / "draft.png")
         Image.fromarray(np.zeros(canvas.lock.shape, dtype=np.uint8)).save(self.root / self.work_id / "labels.png")
+
+    def test_eye_edits_do_not_fall_back_to_hair_highlights(self) -> None:
+        with patch("portrait_studio.atelier.configured", return_value=True), patch.object(
+            self.atelier, "_llm_normalize_edit", side_effect=AssertionError("不应改写眼部指令")
+        ):
+            for text in ("眼睛更亮一点", "给双眼加点高光", "给眼部和头发加高光"):
+                result = self.atelier.act(self.work_id, 0, text, adviser="openai")
+                self.assertEqual(result["status"], "clarify")
+                self.assertIn("眼部", result["message"])
+                self.assertIsNone(self.atelier.inspect_work(self.work_id)["pending_id"])
+        # 合成画布的暗部余量与真实照片不同；这里只核对交给渲染器的操作。
+        with patch.object(self.workshop, "preview", return_value={"status": "preview"}) as preview:
+            self.atelier.act(self.work_id, 0, "头发亮一点，眼睛不要动")
+            self.assertIn("头发更有光泽", preview.call_args.args[2])
 
     def test_natural_strokes_glaze_paper_tint_and_full_undo(self) -> None:
         v0_bytes = np.asarray(self.atelier.layer_image(self.work_id, "current")).copy()

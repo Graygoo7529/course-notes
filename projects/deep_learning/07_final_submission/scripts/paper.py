@@ -94,11 +94,13 @@ def layout(doc: ET.Element) -> None:
         text = "".join(el.text or "" for el in para.iter(W+"t"))
         if i in (0, 1):
             put(props, "jc", val="center")
+        if text.startswith("附录 C　"):
+            put(props, "pageBreakBefore")
         if para.find(".//" + W + "drawing") is not None:
             put(props, "jc", val="center")
             put(props, "keepNext")
             put(props, "spacing", before="100", after="30", line="240", lineRule="auto")
-        elif re.match(r"^[图表] \d+　", text) or re.match(r"^\[\d+\]", text):
+        elif re.match(r"^[图表] [A-Z]?\d+　", text) or re.match(r"^\[\d+\]", text):
             put(props, "keepLines")
             if text.startswith("表"):
                 put(props, "keepNext")

@@ -33,9 +33,12 @@ class SubmissionTests(unittest.TestCase):
             self.assertTrue((out / "code/05/scripts/prepare_dataset.py").is_file())
             self.assertTrue((out / "code/06/scripts/check_paper_prior.py").is_file())
             self.assertTrue((out / "code/06/scripts/check_glaze.py").is_file())
+            self.assertTrue((out / "code/06/tests/test_api.py").is_file())
+            self.assertEqual({p.name for p in (out / "code/06/web").iterdir()},
+                             {"index.html", "studio.css", "studio.js", "api.js", "camera.js", "renderer.js"})
             for path in out.rglob("*"):
-                self.assertNotIn(path.name, {".env", ".venv", "outputs", "web", "weights", "evidence", "demo"})
-                self.assertNotIn(path.suffix, {".pt", ".safetensors", ".png", ".jpg", ".zip"})
+                self.assertNotIn(path.name, {".env", ".venv", "outputs", "weights", "evidence", "demo"})
+                self.assertNotIn(path.suffix, {".pt", ".safetensors", ".png", ".jpg", ".mp4", ".zip"})
             manifest = out / "code/05/data/splits/cuhk_subject_splits.csv"
             manifest.write_text("missing\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "划分"):
@@ -53,6 +56,9 @@ class SubmissionTests(unittest.TestCase):
             self.assertEqual(labels, [str(n) for n in range(1, count + 1)])
         figures = re.findall(r"!\[.*?\]\(figures/(\d+)-.*?\.png\)", main)
         self.assertEqual(figures, [f"{i:02d}" for i in range(1, 24)])
+        appendix = paper.split("## 附录 C　")[1]
+        self.assertIn("**图 C1　", appendix)
+        self.assertEqual(re.findall(r"!\[.*?\]\(figures/(.*?)\)", appendix), ["C1-studio.png"])
         self.assertNotIn("镜框", main.split("## 2 相关工作")[0])
         prose = "".join(line for line in main.split("## 1 引言")[1].splitlines()
                         if not line.startswith(("#", "|", "!", "**", ">")))

@@ -11,6 +11,7 @@ import re
 from shutil import copyfile
 from statistics import mean
 
+import cv2
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 import resvg_py
@@ -483,9 +484,45 @@ def studio(exps: Path, figures: Path, demo: Path) -> None:
     copyfile(exps / "26-rehearsal.html", demo / "refinement.html")
 
 
+def studio_recording(video: Path, target: Path) -> None:
+    """图 C1：上排保留两种工作界面，下排放大同一人像的四幅画。"""
+    if not video.is_file() or sha256(video.read_bytes()).hexdigest() != "1640c41a09fa1edcd146a3159db857810f87290327a1948d9a51f4da760bec42":
+        raise ValueError("缺少原始 references/演示视频.mp4 或录屏已更换，请重新核对附录选帧")
+    # 可变帧率录屏：顺序解码，按实际播放时间取帧，不用平均帧率推算。
+    shots = [(0, "取景创作"), (102, "滑动对比"), (9, "复古彩漫"), (58, "冷调素描"),
+             (109, "发区罩染"), (147, "水彩成稿")]
+    board = Image.new("RGB", (2416, 1700), "white")
+    draw = ImageDraw.Draw(board)
+    cap = cv2.VideoCapture(str(video))
+    try:
+        for index, (second, title) in sorted(enumerate(shots), key=lambda item: item[1][0]):
+            while cap.grab():
+                if cap.get(cv2.CAP_PROP_POS_MSEC) >= second * 1000:
+                    break
+            else:
+                raise ValueError(f"录屏未解码到 {second} 秒")
+            ok, frame = cap.retrieve()
+            if not ok:
+                raise ValueError(f"无法读取录屏第 {second} 秒")
+            if index < 2:
+                x, y, w, h = index * 1216, 0, 1200, 780
+                crop = frame[120:1940, 510:3310]
+            else:
+                x, y, w, h = (index-2) * 608, 880, 592, 740
+                crop = frame[322:1617, 797:1833]
+            label = f"{second//60:02d}:{second%60:02d}　{title}"
+            draw.text((x+w//2, y+39), label, font=font(46), anchor="mm", fill=INK)
+            image = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
+            board.paste(image.resize((w, h), Image.Resampling.LANCZOS), (x, y+80))
+    finally:
+        cap.release()
+    board.save(target, dpi=(300, 300))
+
+
 def render(out: Path, base: Path, exps: Path, ids: list[str]) -> None:
     figures = out / "report/figures"
     figures.mkdir()
+    studio_recording(Path(__file__).resolve().parents[4] / "references/演示视频.mp4", figures / "C1-studio.png")
     preview = read(base / "cuhk_preview.png")
     grid(figures / "06-data.png", ["原照片", "配对输入", "画师原图", "监督目标"], [
         [preview.crop((x, y, x+256, y+256)) for x in range(0, 1024, 256)] for y in (22, 300)

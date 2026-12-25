@@ -62,14 +62,16 @@ def check_split(base: Path) -> dict[str, list[str]]:
 def export_code(out: Path) -> None:
     for key, project in PROJECTS.items():
         target = out / "code" / key
-        # 只收 Git 已登记的算法源码、实验脚本及测试；不递归复制工作目录。
+        # 静态挂载点只收应用入口与所需资源，不把 web 下的临时文件一起带走。
+        web = {"web/index.html", "web/studio.css", "web/studio.js", "web/api.js", "web/camera.js", "web/renderer.js"}
         files = subprocess.check_output(
-            ["git", "ls-files", "-z", "--", "src", "scripts", "tests"], cwd=project
+            ["git", "ls-files", "-z", "--", "src", "scripts", "tests", *(sorted(web) if key == "06" else [])],
+            cwd=project,
         ).decode().split("\0")
+        if key == "06" and not web.issubset(files):
+            raise ValueError("画室前端资源未完整登记")
         for name in files:
-            if not name or name == "tests/test_api.py":  # 此套件依赖未交接的 web/
-                continue
-            if Path(name).suffix in {".py", ".html"} or name in {
+            if name in web or Path(name).suffix in {".py", ".html"} or name in {
                 "scripts/language_cases.json", "scripts/language_check.json"
             }:
                 copy(project / name, target / name)
@@ -202,7 +204,7 @@ def prepare(name: str, weights: bool, portraits: bool) -> Path:
             from scripts.verify import check_evidence
 
             export_evidence(out)
-            for file in ("报告.md", "architecture.svg", "fusion.svg"):
+            for file in ("报告.md", "architecture.svg", "fusion.svg", "print.css"):
                 copy(ROOT / "report" / file, out / "report" / file)
             copy(ROOT / "demo/答辩.md", out / "demo/答辩.md")
             ids = check_split(out / "code/05")

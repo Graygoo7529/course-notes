@@ -12,6 +12,7 @@ from .atelier import (
     _extract_json_object,
     _normalize_natural_edit,
     _parse_natural_sidehair,
+    _requests_eye_edit,
 )
 from .language import _post, configured, post_text
 
@@ -592,7 +593,7 @@ def build_suggestions(atelier: "Atelier", *, mode: str, artwork: str | None = No
                 continue
             slot_key = str(it.get("slot", "")).strip()
             txt = str(it.get("text", "")).strip()
-            if not (5 <= len(txt) <= 46) or txt in seen or FORBIDDEN_EDIT_RE.search(txt):
+            if not (5 <= len(txt) <= 46) or txt in seen or FORBIDDEN_EDIT_RE.search(txt) or _requests_eye_edit(txt):
                 continue
             direct_cat = _verify_edit_bubble(txt, state, atelier)
             if slot_key in slots:

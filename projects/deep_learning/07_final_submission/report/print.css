@@ -18,7 +18,7 @@ h1, h1 + p, #摘要 { text-align: center; }
 h2 { font-size: 14pt; }
 h3 { font-size: 12pt; }
 p { margin: .48em 0; orphans: 2; widows: 2; }
-#从创作意图到视觉结构, #结论 { break-before: page; }
+#从创作意图到视觉结构, #结论, h2[id^="附录-c"] { break-before: page; }
 a { color: inherit; text-decoration: none; }
 code { font: .92em "Times New Roman", "SimSun", serif; overflow-wrap: anywhere; }
 math { font-family: "Cambria Math", math; }

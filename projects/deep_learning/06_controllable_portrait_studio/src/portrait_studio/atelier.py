@@ -21,7 +21,7 @@ from PIL import Image, ImageFilter
 
 from .art import LOOKS, OPTIONS, PIGMENTS, STYLES, color_pair, label, medium as art_medium
 from .assets import Canvas
-from .commands import HAIR_LOOKS, Request, compile_request, normalize_numbers
+from .commands import EYE_LOCKS, HAIR_LOOKS, Request, compile_request, normalize_numbers
 from .decisions import MODELS as DECISION_MODELS, audit as run_decision_audit
 from .drawing import Stroke, hair_candidates, render, write_region
 from .hairstyle import HairIntent, draw_guide, locate as locate_head, parse_hair, propose as propose_hair, resolve_hair
@@ -1026,6 +1026,16 @@ def _parse_natural_sidehair(text: str) -> HairIntent | None:
     return HairIntent(length, wave, below_ears)
 
 
+def _requests_eye_edit(text: str) -> bool:
+    """先排除保护要求，避免把针对眼部的「亮一点」「加高光」套到头发上。"""
+    s = re.sub(r"\s+", "", text)
+    for lock in EYE_LOCKS:
+        s = s.replace(lock, "")
+    eyes = r"(?:眼睛|双眼|眼部|眼周|眼神|眼眸|瞳孔|眼白|眼珠|眉眼)"
+    s = re.sub(rf"(?:保护|保留|锁住|别动|不要动){eyes}|{eyes}(?:不动|不变|别动|不要动|保持不变)", "", s)
+    return bool(re.search(eyes, s))
+
+
 def _normalize_natural_edit(text: str, current_strokes: int, remaining: int,
                             current_finish: str, background_changed: bool,
                             *, eyes_protected: bool = True) -> str | None:
@@ -1741,6 +1751,9 @@ class Atelier:
                 raise Refusal("pending", "请先采纳或放弃当前试画预览")
             meta = self._read_meta(work_dir, studio)
             med = meta["medium"]
+
+        if _requests_eye_edit(clean):
+            return {"status": "clarify", "message": "暂不支持单独修改眼部，画面未变。可以试试给发丝加高光。"}
 
         # 1. 整体风格 / 媒介演变（同源派生新作品，不覆盖当前画稿）
         if self._is_restyle_request(clean, med):

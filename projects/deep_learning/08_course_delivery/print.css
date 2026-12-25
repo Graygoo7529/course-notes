@@ -1,0 +1,59 @@
+@page { margin: 0; size: A4 landscape; }
+* { box-sizing: border-box; }
+body {
+  --pine: #1d5147; --brick: #a23f2c; --text: #203631; --muted: #53665e;
+  --rule: #c9cfc3;
+  color: var(--text); margin: 0; font: 10.5pt/1.65 "Microsoft YaHei", sans-serif;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+section {
+  background: #fbf9f2; width: 297mm; height: 209.8mm;
+  padding: 11mm 16mm 9mm; display: flex; flex-direction: column;
+  break-after: page;
+}
+section:last-child { break-after: auto; }
+header, footer { display: flex; align-items: center; justify-content: space-between; }
+header { border-bottom: 1px solid var(--pine); padding: 0 0 3.4mm; color: var(--pine); }
+.brand { font: bold 15pt SimSun, serif; display: flex; gap: 2.6mm; align-items: center; }
+.brand svg { width: 7mm; height: 7mm; color: var(--brick); }
+header span { font-size: 9pt; letter-spacing: .12em; }
+header b { color: var(--brick); font: bold 10pt Georgia, serif; }
+h1, h2 { font-family: SimSun, serif; color: var(--pine); margin: 0; }
+h1 { font-size: 23pt; line-height: 1.3; margin: 5.5mm 0 1mm; }
+h2 { font-size: 15pt; }
+p { margin: 0; }
+strong { color: var(--brick); }
+footer {
+  margin-top: auto; padding-top: 2.7mm; border-top: 1px solid var(--rule);
+  font-size: 8.5pt; color: var(--muted);
+}
+figure { margin: 0; }
+img { display: block; max-width: 100%; }
+.plate { display: flex; flex: 1; align-items: center; justify-content: center; }
+.plate img { max-height: 116mm; max-width: 253mm; }
+.remark { padding: 3mm 0 5mm; color: var(--pine); }
+.matrix { display: grid; grid-template-columns: repeat(9,1fr); gap: 1.8mm 1.5mm;
+  margin: 3mm 0 2.5mm; text-align: center; font-size: 9pt; color: var(--pine); }
+.matrix img { width: 100%; }
+.matrix small { color: var(--brick); font-size: inherit; }
+table { border-collapse: collapse; margin: 6mm 0 2mm; font-variant-numeric: tabular-nums; }
+th, td { padding: 2.7mm 4mm; text-align: right; border-bottom: 1px solid var(--rule); }
+th:first-child, td:first-child { text-align: left; }
+th { color: white; background: var(--pine); font-weight: normal; }
+tr:last-child td { background: #edece1; }
+.gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.5mm; margin: 9mm 0 4mm; }
+.gallery img { width: 100%; }
+figcaption { margin-top: 2.5mm; text-align: center; font-size: 10pt; }
+.guide { width: 210mm; height: 296.8mm; padding: 15mm 16mm 12mm; }
+.guide h1 { font-size: 24pt; margin: 10mm 0 2mm; }
+.guide .subtitle { font: 16pt SimSun, serif; color: var(--pine); }
+.guide .gallery { grid-template-columns: repeat(5, 1fr); margin: 9mm 0 7mm; gap: 1.4mm; }
+.guide figcaption { font-size: 9pt; }
+.guide .lead { line-height: 1.85; margin-bottom: 8mm; }
+.guide article { border-top: 1px solid var(--rule); padding: 4.2mm 0; display: flex; gap: 4mm; }
+.guide article b { font: 17pt Georgia, serif; color: var(--brick); width: 9mm; }
+.guide article h2 { font-size: 13pt; margin-bottom: 1mm; }
+.guide article p { font-size: 10pt; }
+.guide aside { margin-top: 3mm; padding: 4mm 5mm; color: var(--pine); background: #eaf0e9;
+  border-left: 2pt solid var(--pine); font-size: 9.5pt; }
+.guide footer { font-size: 8pt; }

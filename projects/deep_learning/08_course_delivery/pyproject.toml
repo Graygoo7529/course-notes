@@ -1,0 +1,23 @@
+[project]
+name = "portrait-course-delivery"
+version = "0.1.0"
+description = "纸上｜生成独立的课程评阅目录，不压缩、不上传"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "imageio-ffmpeg>=0.6,<1",
+    "pillow>=11,<13",
+    "playwright>=1.50,<2",
+    "pymupdf>=1.26,<3",
+    "numpy>=2,<3",
+    "resvg-py>=0.2,<1",
+]
+
+[dependency-groups]
+dev = ["ty"]
+
+[tool.ty.environment]
+extra-paths = ["../07_final_submission"]
+
+[tool.ty.analysis]
+# 矢量化样例单独在 06 的 media 环境内运行。
+allowed-unresolved-imports = ["torch", "torchvision", "torchvision.transforms.functional", "portrait_studio.*", "face_sketch.*"]

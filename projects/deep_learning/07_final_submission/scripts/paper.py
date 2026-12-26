@@ -94,7 +94,8 @@ def layout(doc: ET.Element) -> None:
         text = "".join(el.text or "" for el in para.iter(W+"t"))
         if i in (0, 1):
             put(props, "jc", val="center")
-        if text.startswith("附录 C　"):
+        # A、B 共页，避免作者说明单独占页；录屏图版 C 另起一页。
+        if text.startswith(("附录 A　", "附录 C　")):
             put(props, "pageBreakBefore")
         if para.find(".//" + W + "drawing") is not None:
             put(props, "jc", val="center")

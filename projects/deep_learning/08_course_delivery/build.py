@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from audit import audit, inventory, write_manifest
 import gallery
 from layout import DEMO, ENGINE, LICENSE, LICENSE_SHA, LICENSE_URL, LOCAL, MOVIE, ROOT, SOURCE, VECTOR
-from paperwork import prepare, publish, replace_once
+from paperwork import prepare, publish
 from recording import transcode
 
 
@@ -32,6 +32,18 @@ def license_file(target: Path, download: bool) -> None:
     prepare.copy(cached, target)
 
 
+def export_guides(project: Path) -> None:
+    # 07 的说明也用于独立排练。保留原文，仅在 08 中追加随附许可的相对链接。
+    for file, dest, note in [
+        ("数据与预处理.md", "data/README.md", "图像来源与使用范围见[使用说明](../licenses/使用说明.md)。"),
+        ("权重与许可.md", "WEIGHTS.md",
+         f"六份 LoRA 的[改动与使用条件](licenses/使用说明.md)及[许可全文](licenses/{LICENSE})随包附上。"),
+    ]:
+        text = (SOURCE / "guides" / file).read_text("utf-8")
+        intro, heading, rest = text.partition("\n## ")
+        (project / dest).write_text(f"{intro.rstrip()}\n\n{note}\n{heading}{rest}", encoding="utf-8")
+
+
 def engineering(project: Path, download: bool) -> None:
     # 只取 07 的三项白名单导出；不复制排练目录、完整 HTML 回放或测试人物原图。
     prepare.export_code(project)
@@ -43,19 +55,7 @@ def engineering(project: Path, download: bool) -> None:
     prepare.copy(ROOT / "vector_example.py", project / "vector_example.py")
     prepare.copy(ROOT / "使用说明.md", project / "licenses/使用说明.md")
     license_file(project / "licenses" / LICENSE, download)
-    for file, dest, intro in [
-        ("数据与预处理.md", "data/README.md",
-         "路径以本工程为根。只附数据来源、划分、处理脚本及公开样例索引，不附原始数据库或预处理图库。"
-         "必要的人像对照见课程论文与演示图版。详情见[使用说明](../licenses/使用说明.md)。"),
-        ("权重与许可.md", "WEIGHTS.md",
-         "本工程的 `weights.sha256` 以 `weights/` 为根。六份适配器为本项目的增量，"
-         "使用须遵守[适配器使用条件](licenses/使用说明.md)及[许可全文](licenses/CreativeML-Open-RAIL-M.txt)。"),
-    ]:
-        title, _, rest = (SOURCE / "guides" / file).read_text("utf-8").split("\n\n", 2)
-        (project / dest).write_text(f"{title}\n\n{intro}\n\n{rest}", encoding="utf-8")
-    readme = project / "code/05/README.md"
-    readme.write_text(replace_once(readme.read_text("utf-8"), "副本仅附展示所需图片，",
-                                   "展示样例见课程论文和演示材料，工程"), encoding="utf-8")
+    export_guides(project)
 
 
 def prepare_demo(base: Path) -> None:

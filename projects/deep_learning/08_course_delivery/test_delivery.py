@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from audit import check_manifest, inventory, write_manifest
-from build import build, license_file
+from build import build, export_guides, license_file
 from layout import LOCAL, LICENSE, SOURCE
 from paperwork import evidence_extract, manuscript
 
@@ -46,6 +46,20 @@ class DeliveryTests(unittest.TestCase):
                 check_manifest(root)
             self.assertEqual(manifest.read_bytes(), backup)
 
+    def test_export_preserves_guide_introductions_and_license_links(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            export_guides(root)
+            for name, dest in (("数据与预处理.md", "data/README.md"), ("权重与许可.md", "WEIGHTS.md")):
+                original = (SOURCE / "guides" / name).read_text("utf-8")
+                exported = (root / dest).read_text("utf-8")
+                intro, body = original.split("\n## ", 1)
+                self.assertTrue(exported.startswith(intro))
+                self.assertTrue(exported.endswith("\n## " + body))
+                self.assertIn("licenses/使用说明.md", exported)
+            self.assertIn("licenses/" + LICENSE, (root / "WEIGHTS.md").read_text("utf-8"))
+
     def test_report_uses_current_appendices_and_only_table_extract(self):
         original = (SOURCE / "report/报告.md").read_text("utf-8")
         text = manuscript()
@@ -62,10 +76,10 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evidence_extract(text.replace("**表 9　", "**表 99　"))
 
-    @unittest.skipUnless((LOCAL / "课程提交").exists(), "没有本机交付稿")
+    @unittest.skipUnless((LOCAL / "课程提交_定稿").exists(), "没有本机定稿")
     def test_actual_bundle(self):
         from audit import audit
-        audit(LOCAL / "课程提交")
+        audit(LOCAL / "课程提交_定稿")
 
 
 if __name__ == "__main__":

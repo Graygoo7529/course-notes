@@ -1,0 +1,169 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 590" width="1120" height="590" style="font-family:Arial,Microsoft YaHei,sans-serif">
+  <title>五种训练目标在测试集上的表现</title>
+  <rect width="1120" height="590" fill="white" />
+  <text x="32" y="40" fill="#172f47" font-size="26" text-anchor="start" font-weight="bold">五种训练目标在测试集上的表现</text>
+  <text x="32" y="71" fill="#172f47" font-size="17" text-anchor="start" font-weight="normal">圆点为三个独立种子，竖线及右侧数值为均值。横轴截取 0.10–0.40，越靠右越好。</text>
+  <text x="248" y="110" fill="#172f47" font-size="19" text-anchor="start" font-weight="bold">NDCG@20</text>
+  <line x1="248" y1="132" x2="248" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="248" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.10</text>
+  <line x1="301" y1="132" x2="301" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="301" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.15</text>
+  <line x1="354" y1="132" x2="354" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="354" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.20</text>
+  <line x1="407" y1="132" x2="407" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="407" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.25</text>
+  <line x1="460" y1="132" x2="460" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="460" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.30</text>
+  <line x1="513" y1="132" x2="513" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="513" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.35</text>
+  <line x1="566" y1="132" x2="566" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="566" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.40</text>
+  <text x="32" y="142" fill="#172f47" font-size="18" text-anchor="start" font-weight="bold">LastFM</text>
+  <text x="34" y="177" fill="#526577" font-size="17" text-anchor="start" font-weight="bold">A    单向 SSM</text>
+  <line x1="248" y1="172" x2="566" y2="172" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="363.8699251987055" cy="164" r="4" fill="#526577" />
+  <circle cx="365.5813789602395" cy="172" r="4" fill="#526577" />
+  <circle cx="363.81954728956595" cy="180" r="4" fill="#526577" />
+  <line x1="364.4236171495037" y1="159" x2="364.4236171495037" y2="185" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="178" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2098</text>
+  <text x="34" y="212" fill="#9367a1" font-size="17" text-anchor="start" font-weight="bold">B    双向全 1</text>
+  <line x1="248" y1="207" x2="566" y2="207" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="368.772924566607" cy="199" r="4" fill="#9367a1" />
+  <circle cx="369.53238251457753" cy="207" r="4" fill="#9367a1" />
+  <circle cx="367.19950822885164" cy="215" r="4" fill="#9367a1" />
+  <line x1="368.5016051033454" y1="194" x2="368.5016051033454" y2="220" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="213" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2137</text>
+  <text x="34" y="247" fill="#ce7218" font-size="17" text-anchor="start" font-weight="bold">C    共享尺度</text>
+  <line x1="248" y1="242" x2="566" y2="242" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="411.0873656074046" cy="234" r="4" fill="#ce7218" />
+  <circle cx="411.2493990450836" cy="242" r="4" fill="#ce7218" />
+  <circle cx="410.2416872975302" cy="250" r="4" fill="#ce7218" />
+  <line x1="410.8594839833395" y1="229" x2="410.8594839833395" y2="255" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="248" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2536</text>
+  <text x="34" y="282" fill="#2375a1" font-size="17" text-anchor="start" font-weight="bold">D    分方向</text>
+  <line x1="248" y1="277" x2="566" y2="277" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="400.39302720086346" cy="269" r="4" fill="#2375a1" />
+  <circle cx="403.4697201412321" cy="277" r="4" fill="#2375a1" />
+  <circle cx="401.4655504136042" cy="285" r="4" fill="#2375a1" />
+  <line x1="401.77609925189995" y1="264" x2="401.77609925189995" y2="290" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="283" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2451</text>
+  <text x="34" y="317" fill="#007e68" font-size="17" text-anchor="start" font-weight="bold">E    分方向与来源</text>
+  <line x1="248" y1="312" x2="566" y2="312" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="425.71529625409755" cy="304" r="4" fill="#007e68" />
+  <circle cx="423.60757398256794" cy="312" r="4" fill="#007e68" />
+  <circle cx="421.38990925524445" cy="320" r="4" fill="#007e68" />
+  <line x1="423.5709264973033" y1="299" x2="423.5709264973033" y2="325" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="318" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2656</text>
+  <text x="32" y="358" fill="#172f47" font-size="18" text-anchor="start" font-weight="bold">MovieLens-1M</text>
+  <text x="34" y="393" fill="#526577" font-size="17" text-anchor="start" font-weight="bold">A    单向 SSM</text>
+  <line x1="248" y1="388" x2="566" y2="388" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="354.00602794668316" cy="380" r="4" fill="#526577" />
+  <circle cx="352.9427917586735" cy="388" r="4" fill="#526577" />
+  <circle cx="354.35068147793675" cy="396" r="4" fill="#526577" />
+  <line x1="353.7665003944311" y1="375" x2="353.7665003944311" y2="401" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="394" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.1998</text>
+  <text x="34" y="428" fill="#9367a1" font-size="17" text-anchor="start" font-weight="bold">B    双向全 1</text>
+  <line x1="248" y1="423" x2="566" y2="423" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="339.47929642527316" cy="415" r="4" fill="#9367a1" />
+  <circle cx="342.9887850717985" cy="423" r="4" fill="#9367a1" />
+  <circle cx="339.69170180770345" cy="431" r="4" fill="#9367a1" />
+  <line x1="340.71992776825834" y1="410" x2="340.71992776825834" y2="436" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="429" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.1875</text>
+  <text x="34" y="463" fill="#ce7218" font-size="17" text-anchor="start" font-weight="bold">C    共享尺度</text>
+  <line x1="248" y1="458" x2="566" y2="458" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="459.548249746334" cy="450" r="4" fill="#ce7218" />
+  <circle cx="457.12683951411964" cy="458" r="4" fill="#ce7218" />
+  <circle cx="457.25265305519815" cy="466" r="4" fill="#ce7218" />
+  <line x1="457.97591410521727" y1="445" x2="457.97591410521727" y2="471" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="464" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2981</text>
+  <text x="34" y="498" fill="#2375a1" font-size="17" text-anchor="start" font-weight="bold">D    分方向</text>
+  <line x1="248" y1="493" x2="566" y2="493" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="460.18237172720194" cy="485" r="4" fill="#2375a1" />
+  <circle cx="460.5765149798503" cy="493" r="4" fill="#2375a1" />
+  <circle cx="459.332805459019" cy="501" r="4" fill="#2375a1" />
+  <line x1="460.0305640553571" y1="480" x2="460.0305640553571" y2="506" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="499" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.3000</text>
+  <text x="34" y="533" fill="#007e68" font-size="17" text-anchor="start" font-weight="bold">E    分方向与来源</text>
+  <line x1="248" y1="528" x2="566" y2="528" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="438.86574604338284" cy="520" r="4" fill="#007e68" />
+  <circle cx="448.92767807678354" cy="528" r="4" fill="#007e68" />
+  <circle cx="450.1570079481478" cy="536" r="4" fill="#007e68" />
+  <line x1="445.9834773561048" y1="515" x2="445.9834773561048" y2="541" stroke="#172f47" stroke-width="1.5" />
+  <text x="646" y="534" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2868</text>
+  <text x="680" y="110" fill="#172f47" font-size="19" text-anchor="start" font-weight="bold">Recall@20</text>
+  <line x1="680" y1="132" x2="680" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="680" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.10</text>
+  <line x1="733" y1="132" x2="733" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="733" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.15</text>
+  <line x1="786" y1="132" x2="786" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="786" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.20</text>
+  <line x1="839" y1="132" x2="839" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="839" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.25</text>
+  <line x1="892" y1="132" x2="892" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="892" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.30</text>
+  <line x1="945" y1="132" x2="945" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="945" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.35</text>
+  <line x1="998" y1="132" x2="998" y2="545" stroke="#d7e0e7" stroke-width="1" />
+  <text x="998" y="572" fill="#172f47" font-size="15" text-anchor="middle" font-weight="normal">0.40</text>
+  <line x1="680" y1="172" x2="998" y2="172" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="819.8051924752677" cy="164" r="4" fill="#526577" />
+  <circle cx="819.2598159823672" cy="172" r="4" fill="#526577" />
+  <circle cx="815.6631383805765" cy="180" r="4" fill="#526577" />
+  <line x1="818.2427156127371" y1="159" x2="818.2427156127371" y2="185" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="178" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2304</text>
+  <line x1="680" y1="207" x2="998" y2="207" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="820.4286739453585" cy="199" r="4" fill="#9367a1" />
+  <circle cx="822.4315572299964" cy="207" r="4" fill="#9367a1" />
+  <circle cx="819.7245971944573" cy="215" r="4" fill="#9367a1" />
+  <line x1="820.8616094566041" y1="194" x2="820.8616094566041" y2="220" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="213" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2329</text>
+  <line x1="680" y1="242" x2="998" y2="242" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="863.3911656158696" cy="234" r="4" fill="#ce7218" />
+  <circle cx="864.9790737608283" cy="242" r="4" fill="#ce7218" />
+  <circle cx="863.84055222376" cy="250" r="4" fill="#ce7218" />
+  <line x1="864.0702638668193" y1="229" x2="864.0702638668193" y2="255" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="248" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2737</text>
+  <line x1="680" y1="277" x2="998" y2="277" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="856.4878175884635" cy="269" r="4" fill="#2375a1" />
+  <circle cx="858.5110760845421" cy="277" r="4" fill="#2375a1" />
+  <circle cx="858.9344277000358" cy="285" r="4" fill="#2375a1" />
+  <line x1="857.9777737910138" y1="264" x2="857.9777737910138" y2="290" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="283" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2679</text>
+  <line x1="680" y1="312" x2="998" y2="312" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="885.3239487757787" cy="304" r="4" fill="#007e68" />
+  <circle cx="884.037820151383" cy="312" r="4" fill="#007e68" />
+  <circle cx="881.3917593589283" cy="320" r="4" fill="#007e68" />
+  <line x1="883.5845094286967" y1="299" x2="883.5845094286967" y2="325" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="318" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2921</text>
+  <line x1="680" y1="388" x2="998" y2="388" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="766.9241808144968" cy="380" r="4" fill="#526577" />
+  <circle cx="765.5606633841926" cy="388" r="4" fill="#526577" />
+  <circle cx="767.3441722239803" cy="396" r="4" fill="#526577" />
+  <line x1="766.6096721408899" y1="375" x2="766.6096721408899" y2="401" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="394" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.1817</text>
+  <line x1="680" y1="423" x2="998" y2="423" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="753.09155258475" cy="415" r="4" fill="#9367a1" />
+  <circle cx="746.9158821784144" cy="423" r="4" fill="#9367a1" />
+  <circle cx="753.3963425219104" cy="431" r="4" fill="#9367a1" />
+  <line x1="751.1345924283582" y1="410" x2="751.1345924283582" y2="436" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="429" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.1671</text>
+  <line x1="680" y1="458" x2="998" y2="458" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="827.439601789339" cy="450" r="4" fill="#ce7218" />
+  <circle cx="827.6203671782804" cy="458" r="4" fill="#ce7218" />
+  <circle cx="828.4397794842014" cy="466" r="4" fill="#ce7218" />
+  <line x1="827.8332494839403" y1="445" x2="827.8332494839403" y2="471" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="464" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2395</text>
+  <line x1="680" y1="493" x2="998" y2="493" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="819.2737072705652" cy="485" r="4" fill="#2375a1" />
+  <circle cx="819.1724952368219" cy="493" r="4" fill="#2375a1" />
+  <circle cx="817.6888346124657" cy="501" r="4" fill="#2375a1" />
+  <line x1="818.7116790399509" y1="480" x2="818.7116790399509" y2="506" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="499" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2309</text>
+  <line x1="680" y1="528" x2="998" y2="528" stroke="#ecf0f3" stroke-width="1" />
+  <circle cx="821.1539830947097" cy="520" r="4" fill="#007e68" />
+  <circle cx="829.3706564336937" cy="528" r="4" fill="#007e68" />
+  <circle cx="831.4542814847619" cy="536" r="4" fill="#007e68" />
+  <line x1="827.3263070043885" y1="515" x2="827.3263070043885" y2="541" stroke="#172f47" stroke-width="1.5" />
+  <text x="1078" y="534" fill="#172f47" font-size="17" text-anchor="end" font-weight="bold">0.2390</text>
+</svg>

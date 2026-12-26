@@ -1,0 +1,83 @@
+{
+  "revision": "da8655ef0b331e5fb2b6e5ceb05756b2f8c8aa05",
+  "gpu": "NVIDIA GeForce RTX 5070",
+  "torch": "2.10.0+cu128",
+  "checks": {
+    "normalized_adjacency": {
+      "max_abs": 2.9802322498717615e-08,
+      "tolerance": 2e-06
+    },
+    "matrix_powers": {
+      "max_abs": 9.7050950276234e-08,
+      "tolerance": 2e-06
+    },
+    "upstream_parity": {
+      "max_abs": 1.1920928955078125e-07,
+      "tolerance": 2e-06
+    },
+    "csr_vs_upstream_even": {
+      "max_abs": 1.1920928955078125e-07,
+      "tolerance": 2e-06
+    },
+    "csr_vs_upstream_odd": {
+      "max_abs": 5.960464477539063e-08,
+      "tolerance": 2e-06
+    },
+    "all_neighbor_pairs": {
+      "max_abs": 1.8587345118614707e-07,
+      "tolerance": 2e-06
+    },
+    "four_terms": {
+      "max_abs": 2.384185791015625e-07,
+      "tolerance": 2e-06
+    },
+    "four_cosines": {
+      "max_abs": 1.7881393432617188e-07,
+      "tolerance": 2e-06
+    },
+    "ones_one_direction": {
+      "max_abs": 0.0,
+      "tolerance": 2e-06
+    },
+    "baseline": {
+      "max_abs": 0.0,
+      "tolerance": 2e-06
+    },
+    "bidirectional": {
+      "max_abs": 1.1920928955078125e-07,
+      "tolerance": 2e-06
+    },
+    "positive_diagonal": {
+      "max_abs": 5.960464477539063e-08,
+      "tolerance": 2e-06
+    },
+    "A_loss_with_regularization": {
+      "max_abs": 0.0,
+      "tolerance": 2e-06
+    },
+    "A_embedding_gradient": {
+      "max_abs": 2.086162567138672e-07,
+      "tolerance": 2e-06
+    },
+    "E_loss_with_regularization": {
+      "max_abs": 1.1920928955078125e-07,
+      "tolerance": 2e-06
+    },
+    "E_embedding_gradient": {
+      "max_abs": 1.4901161193847656e-07,
+      "tolerance": 2e-06
+    },
+    "finite_difference_54": {
+      "max_abs": 5.11281572634914e-11,
+      "tolerance": 1e-07
+    },
+    "masked_ranking": {
+      "max_abs": 0.0,
+      "tolerance": 1e-12
+    },
+    "official_rounded_ranking": {
+      "max_abs": 3.3577283223840126e-06,
+      "tolerance": 5.1e-06
+    }
+  }
+}

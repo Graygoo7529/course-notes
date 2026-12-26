@@ -1,0 +1,8 @@
+/.venv/
+/upstream/
+/data/
+/outputs/
+/submission/
+/annotated/generated/
+__pycache__/
+.pytest_cache/

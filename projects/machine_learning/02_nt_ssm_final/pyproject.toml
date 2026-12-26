@@ -1,0 +1,31 @@
+[project]
+name = "nt-ssm-final"
+version = "0.1.0"
+description = "机器学习期末：LightGCN 与 NT-SSM 的数值验证、有限复现与消融"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch==2.10.0",
+    "numpy>=2,<2.4",
+    "scipy>=1.14",
+    "numba>=0.61",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ty"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[tool.ty.src]
+include = ["src", "scripts", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

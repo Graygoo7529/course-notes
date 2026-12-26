@@ -31,3 +31,4 @@
 | 编号与目录 | 对应阶段 | 内容简述 | 核心文档 |
 | :--- | :--- | :--- | :--- |
 | [01_paper_survey_2026](machine_learning/01_paper_survey_2026/README.md) | 期中 / 期末选题 | 2026 年 ICML 五篇候选论文（NT-SSM、AIEC 等）方法梳理与复现评估 | [五篇论文选题调研](machine_learning/01_paper_survey_2026/五篇论文选题调研_2026.md) |
+| [02_nt_ssm_final](machine_learning/02_nt_ssm_final/README.md) | 期末实验 | LightGCN 与 NT-SSM：公式核验、双数据集复现、A–E 五组消融 | [实验设计](machine_learning/02_nt_ssm_final/docs/01-整体计划与实验设计.md) · [源码阅读](machine_learning/02_nt_ssm_final/docs/02-源码阅读与公式对应.md) |

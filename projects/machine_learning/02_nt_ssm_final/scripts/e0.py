@@ -11,10 +11,42 @@ import torch
 from torch.nn import functional as F
 
 from scripts.prepare import ROOT, REVISION
+from scripts.reference import script_alpha
 from src.lightgcn import adjacency, contrastive, nt_scores, objective, propagate, rank
 
 
-def verify() -> dict:
+@torch.no_grad()
+def trace_batch(a, b, c, d, alpha, upstream_loss) -> dict:
+    """Keep intermediate values for the reading report, not additional training trials."""
+    user, item = a + b, c + d
+    den = user.norm(dim=1)[:, None] * item.norm(dim=1)[None, :] + 1e-8
+    base = F.normalize(user) @ F.normalize(item).T
+    weighted = nt_scores(user, item, alpha[0] * d + alpha[1] * c)
+    trace = {
+        "item_sources_row1_col2": [(user @ v.T / den)[0, 1].item() for v in (d, c)],
+        "row1": {}, "official_loss": {},
+    }
+    for name, matrix in (("baseline", base), ("nt", weighted)):
+        logp = (matrix[0] / .2).log_softmax(dim=0)
+        trace["row1"][name] = {
+            "scores": matrix[0].tolist(), "probabilities": logp.exp().tolist(),
+            "loss": -logp[0].item(),
+        }
+    # 表 5 的列序为 U(U), I(I), U(I), I(U)；先转成项目的来源顺序。
+    for label, weights in (("e0", alpha), ("table5", (1., .8, 1.2, .8)), ("run.sh", script_alpha())):
+        iu, ii, uu, ui = weights
+        left = upstream_loss(None, a, b, c, d, iu, ii, .2)
+        right = upstream_loss(None, c, d, a, b, ui, uu, .2)
+        local = contrastive(a, b, c, d, weights, .2)
+        torch.testing.assert_close(local, (left + right) / 2, atol=2e-6, rtol=0)
+        trace["official_loss"][label] = {
+            "weights": weights, "forward": left.item(), "reverse": right.item(),
+            "mean": ((left + right) / 2).item(),
+        }
+    return trace
+
+
+def verify(*, trace: dict | None = None) -> dict:
     sys.path.insert(0, str(ROOT / "upstream"))
     base = import_module("model.graph.LightGCN")
     nt = import_module("model.graph.LightGCN_NT")
@@ -81,6 +113,8 @@ def verify() -> dict:
     check("bidirectional", contrastive(a, b, c, d, alpha, .2), (left + right) / 2)
     check("positive_diagonal", nt_scores(a+b, c+d, .65*d + 1.15*c).diag(),
           F.cosine_similarity(a+b, c+d))
+    if trace is not None:
+        trace.update(trace_batch(a, b, c, d, alpha, nt.LightGCN_NT.ssm_loss))
     for tag, encoder, loss, weights in [
         ("A", original, ssm, None), ("E", typed, (left + right) / 2, alpha)
     ]:
@@ -130,7 +164,9 @@ def verify() -> dict:
 
 
 if __name__ == "__main__":
-    result = json.dumps(verify(), indent=2)
+    trace: dict = {}
+    result = json.dumps(verify(trace=trace), indent=2)
     print(result)
     Path("results").mkdir(exist_ok=True)
     Path("results/e0.json").write_text(result + "\n", encoding="utf-8")
+    Path("results/e0-trace.json").write_text(json.dumps(trace, indent=2) + "\n", encoding="utf-8")

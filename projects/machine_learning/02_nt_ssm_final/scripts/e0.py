@@ -15,16 +15,44 @@ from scripts.reference import script_alpha
 from src.lightgcn import adjacency, contrastive, nt_scores, objective, propagate, rank
 
 
+@torch.enable_grad()
+def radial_derivative(user, item, weighted) -> dict:
+    """Check one negative score along u -> t*u, with and without norm gradients."""
+    scale = torch.tensor(1., device=user.device, dtype=torch.float64, requires_grad=True)
+    anchor = scale * user.detach().double()
+    numerator = anchor @ weighted.detach().double()
+    den = anchor.norm() * item.detach().double().norm() + 1e-8
+    score = numerator / den
+    frozen = numerator / den.detach()
+    torch.testing.assert_close(score, frozen)
+    full_grad = torch.autograd.grad(score, scale, retain_graph=True)[0]
+    frozen_grad = torch.autograd.grad(frozen, scale)[0]
+    torch.testing.assert_close(full_grad, 1e-8 * numerator / den.square(), atol=1e-12, rtol=1e-6)
+    torch.testing.assert_close(frozen_grad, score)
+    return {
+        "score": score.item(),
+        "full": full_grad.item(),
+        "detached_denominator": frozen_grad.item(),
+    }
+
+
 @torch.no_grad()
 def trace_batch(a, b, c, d, alpha, upstream_loss) -> dict:
     """Keep intermediate values for the reading report, not additional training trials."""
     user, item = a + b, c + d
     den = user.norm(dim=1)[:, None] * item.norm(dim=1)[None, :] + 1e-8
     base = F.normalize(user) @ F.normalize(item).T
-    weighted = nt_scores(user, item, alpha[0] * d + alpha[1] * c)
+    candidate = alpha[0] * d + alpha[1] * c
+    weighted = nt_scores(user, item, candidate)
+    # 候选物品的奇层 d 来自用户，偶层 c 来自物品；两项共用完整范数。
+    p, q = (user @ v.T / den for v in (d, c))
+    expected = torch.where(torch.eye(len(user), device=user.device, dtype=torch.bool),
+                           p + q, alpha[0] * p + alpha[1] * q)
+    torch.testing.assert_close(weighted, expected, atol=2e-6, rtol=0)
     trace = {
-        "item_sources_row1_col2": [(user @ v.T / den)[0, 1].item() for v in (d, c)],
-        "row1": {}, "official_loss": {},
+        "row1": {"user_source": p[0].tolist(), "item_source": q[0].tolist()},
+        "radial_derivative_row1_col5": radial_derivative(user[0], item[4], candidate[4]),
+        "official_loss": {},
     }
     for name, matrix in (("baseline", base), ("nt", weighted)):
         logp = (matrix[0] / .2).log_softmax(dim=0)
@@ -33,7 +61,8 @@ def trace_batch(a, b, c, d, alpha, upstream_loss) -> dict:
             "loss": -logp[0].item(),
         }
     # 表 5 的列序为 U(U), I(I), U(I), I(U)；先转成项目的来源顺序。
-    for label, weights in (("e0", alpha), ("table5", (1., .8, 1.2, .8)), ("run.sh", script_alpha())):
+    for label, weights in (("e0", alpha), ("ones", (1.,)*4),
+                           ("table5", (1., .8, 1.2, .8)), ("run.sh", script_alpha())):
         iu, ii, uu, ui = weights
         left = upstream_loss(None, a, b, c, d, iu, ii, .2)
         right = upstream_loss(None, c, d, a, b, ui, uu, .2)

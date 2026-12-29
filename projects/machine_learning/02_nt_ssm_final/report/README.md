@@ -1,6 +1,6 @@
-# 机器学习期末报告｜第二版审阅稿
+# 机器学习期末报告｜代码阅读报告定稿与实验报告审阅稿
 
-两份报告独立成文。原稿以 Markdown 为准，每个二级标题对应 PDF 的一页，首页直接开始论证。审阅稿使用占位学号，无独立封面；提交前确认姓名、学号、课程的署名与辅助工具说明要求，并核对最终附件目录。这里的讨论问题不进入 PDF。
+两份报告独立成文。原稿以 Markdown 为准，每个二级标题对应 PDF 的一页，首页直接开始论证。代码报告已完成正文和附件，文件名中的“学号”待换成实际学号；实验报告仍待逐页审阅。提交前确认身份信息、课程的辅助工具说明要求与附件目录。这里的讨论问题不进入 PDF。
 
 - [代码阅读报告：LightGCN 中 NT-SSM 的实现与数值核验](代码阅读报告.md)（5 页）
 - [算法实验报告：NT-SSM 的复现与邻居类型加权消融实验](算法实验报告.md)（6 页）
@@ -27,6 +27,14 @@
 
 在 `02_nt_ssm_final/` 运行。需要 Pandoc 3.14、Edge 和 Windows 中文字体。`--with` 只为排版加载工具，不改动与实测清单绑定的训练锁文件。
 
+**代码阅读报告交付版**：下列命令生成 `submission/代码阅读报告_学号.pdf` 和 `submission/附件/`，保留实际学号由提交者在本地替换。附件以[复核说明](附件说明.md)为入口，离线注释索引与带注释副本共用 `scripts/annotate.py` 的注释清单。不复制官方文件、权重或训练数据。重新导出时覆盖同名文件，不会清除目录内其他文件。
+
+```powershell
+uv run --locked --with playwright==1.66.1 --with pymupdf==2.3 python -m report.deliver
+```
+
+**两份报告的审阅版**：
+
 ```powershell
 uv run --locked --with playwright==1.66.1 --with pymupdf==2.3 python report/build.py
 ```
@@ -42,7 +50,7 @@ uv run --locked --with playwright==1.66.1 --with pymupdf==2.3 python report/buil
 ![小图上的二跳传播](figures/03-paths.svg)
 
 - [E0 的 19 项数值核验](../results/e0.json)：区分前向、初始嵌入梯度、有限差分和指标舍入误差，不宜对这些项目共报一个最大误差。
-- [同一批次的前向明细](../results/e0-trace.json)：代码第 3–4 页的第一行分数、概率、两个来源分量、官方损失与参数对应。由 `uv run python -m scripts.e0` 随原有核验生成。论文表 5 的 NT-SSM 列序依次为 $\alpha_U^{(U)},\alpha_I^{(I)},\alpha_U^{(I)},\alpha_I^{(U)}$，重排后再与脚本的实际操作比较。
+- [同一批次的数值明细](../results/e0-trace.json)：第 3 页表 2 的五列来源分量与得分，第 4 页全 1、论文列名和脚本次序的两向损失，以及第 5 页第 5 列得分对用户向量缩放因子的导数。由 `uv run python -m scripts.e0` 随原有核验生成。论文表 5 的 NT-SSM 列序依次为 $\alpha_U^{(U)},\alpha_I^{(I)},\alpha_U^{(I)},\alpha_I^{(U)}$，重排后再与脚本的实际操作比较。
 - [反向系数顺序的集成测试](../tests/test_upstream.py)：固定输入，直接执行上游 `train()` 的两次损失调用与反向传播，检查四个不相同的系数在两套实现中是否一致。
 - [复评脚本](../scripts/replay.py)：检查点必须先经过作者原始编码器，才能使用作者的候选过滤和指标实现。检查点复评不等于重新训练上游工程。
 

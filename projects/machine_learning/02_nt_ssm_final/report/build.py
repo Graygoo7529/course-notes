@@ -1,4 +1,4 @@
-"""Build paginated review copies from Markdown without touching the experiment lock."""
+"""Build paginated course reports from Markdown without touching the experiment lock."""
 
 import base64
 import html
@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "submission" / "审阅稿"
 
 
-def render(page: Page, name: str) -> None:
+def render(page: Page, name: str, *, submission: bool = False) -> None:
     source = (HERE / f"{name}.md").read_text(encoding="utf-8")
     title = source.splitlines()[0].removeprefix("# ")
     headings = re.findall(r"^## (.*)$", source, re.M)
@@ -27,13 +27,14 @@ def render(page: Page, name: str) -> None:
     if len(sections) != len(headings) or len(headings) < 4:
         raise ValueError(f"{name}: each numbered section must occupy one page, at least four required")
     sections[0] = first + sections[0]
+    footer = "机器学习　｜　课程期末作业" if submission else "审阅稿　｜　姓名、学号待填"
     sheets = []
     for i, section in enumerate(sections, 1):
         sheets.append(f"""
         <section class="sheet">
           <header><span>机器学习　/　{name}</span><span>LightGCN　·　NT-SSM</span></header>
           <article>{section}</article>
-          <footer><span>审阅稿　｜　姓名、学号待填</span><b>{i:02d}　/　{len(sections):02d}</b></footer>
+          <footer><span>{footer}</span><b>{i:02d}　/　{len(sections):02d}</b></footer>
         </section>""")
     document = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
         <title>{html.escape(title)}</title><style>{(HERE / 'print.css').read_text(encoding='utf-8')}</style>
@@ -73,9 +74,11 @@ def render(page: Page, name: str) -> None:
             outline.append([1, section.splitlines()[0], i])
             outline.extend([2, sub, i] for sub in re.findall(r"^### (.*)$", section, re.M))
         doc.set_toc(outline)
-        doc.set_metadata({"title": title, "subject": f"机器学习 · {name} · 审阅稿"})
-        OUT.mkdir(parents=True, exist_ok=True)
-        target = OUT / f"{name}_学号.pdf"
+        subject = f"机器学习 · {name}" + ("" if submission else " · 审阅稿")
+        doc.set_metadata({"title": title, "subject": subject})
+        directory = OUT.parent if submission else OUT
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / f"{name}_学号.pdf"
         target.write_bytes(doc.tobytes(garbage=3, deflate=True))
         print(target, len(doc), "pages")
 

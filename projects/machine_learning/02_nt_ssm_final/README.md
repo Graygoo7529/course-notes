@@ -2,7 +2,7 @@
 
 机器学习期末项目，范围限 E0–E2。研究问题是：双向竞争、整体缩放负分数、区分竞争方向和区分信息来源，各自带来什么变化？
 
-- 审阅稿：[代码阅读报告](report/代码阅读报告.md) · [算法实验报告](report/算法实验报告.md) · [逐页讨论与 PDF 生成](report/README.md)
+- [代码阅读报告](report/代码阅读报告.md) · [算法实验报告（审阅稿）](report/算法实验报告.md) · [逐页讨论、PDF 与附件生成](report/README.md)
 - [预先确定的实验设计](docs/01-整体计划与实验设计.md) · [源码与公式](docs/02-源码阅读与公式对应.md) · [实验记录](docs/03-实验记录与问题分析.md)
 - [论文（ICML 2026）](https://proceedings.mlr.press/v306/lee26w.html) · [官方代码固定版本](https://github.com/geon0325/NT-SSM/tree/da8655ef0b331e5fb2b6e5ceb05756b2f8c8aa05)
 - `configs/upstream.txt` 逐文件锁定官方 Git blob；`configs/protocol.toml` 固定划分名称、参数、种子与候选。原文表 1 的数字只作对照，不是本项目实测。

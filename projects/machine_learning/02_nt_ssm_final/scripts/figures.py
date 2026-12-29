@@ -1,6 +1,8 @@
-"""Render the two A–E figures from archived CSVs with no model or plotting runtime."""
+"""Render report and review figures from archived CSVs without a plotting runtime."""
 
 import csv
+import json
+import math
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -107,6 +109,44 @@ def curves():
     save(svg, "02-validation.svg")
 
 
+def matched_candidates():
+    """E and D at the same pair of direction means, before selecting a winner."""
+    rows = read("screen")
+    svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", viewBox="0 0 1120 330",
+                     width="1120", height="330", style="font-family:Arial,Microsoft YaHei,sans-serif")
+    ET.SubElement(svg, "title").text = "相同方向均值下，E 减 D 的验证 NDCG@20 峰值差"
+    text(svg, 14, 26, "验证 NDCG@20 差值（E − D）", 22, bold=True)
+    zero, scale = 135, 1030
+    for tick in (.08, .04, 0., -.04, -.08, -.12):
+        y = zero - tick*scale
+        line(svg, 92, y, 1110, y, INK if not tick else "#d7e0e7", 2 if not tick else 1)
+        text(svg, 78, y+7, f"{tick:+.2f}" if tick else "0", 21, "end")
+    text(svg, 10, 318, "编号", 21)
+    for n in range(1, 9):
+        text(svg, 92+(n-.5)*127, 318, n, 22, "middle")
+    for j, (ds, name) in enumerate(DATASETS.items()):
+        color = ("#265786", "#bb6323")[j]
+        lx = 646 + j*188
+        line(svg, lx, 18, lx+27, 18, color, 14)
+        text(svg, lx+39, 26, name, 22, color=color, bold=True)
+        pairs = {(r["group"], int(r["candidate"])): r for r in rows if r["dataset"] == ds}
+        for n in range(1, 9):
+            d, e = pairs["D", n], pairs["E", n]
+            weights = json.loads(e["alpha"])
+            means = [sum(weights[:2])/2]*2 + [sum(weights[2:])/2]*2
+            if d["seed"] != e["seed"] or not all(
+                math.isclose(a, b) for a, b in zip(json.loads(d["alpha"]), means, strict=True)
+            ):
+                raise ValueError(f"unmatched candidates: {ds} {n}")
+            delta = float(e["valid_ndcg20"]) - float(d["valid_ndcg20"])
+            if not -.14 <= delta <= .08:
+                raise ValueError("expand paired validation axis")
+            x = 92+(n-.5)*127+(j-.5)*45
+            line(svg, x, zero, x, zero-scale*delta, color, 34)
+    save(svg, "04-matched.svg")
+
+
 if __name__ == "__main__":
     performance()
     curves()
+    matched_candidates()

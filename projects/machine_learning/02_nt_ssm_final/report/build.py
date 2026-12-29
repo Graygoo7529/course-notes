@@ -12,9 +12,10 @@ from playwright.sync_api import Page, sync_playwright
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "submission" / "审阅稿"
+REPORTS = ("代码阅读报告", "算法实验报告")
 
 
-def render(page: Page, name: str, *, submission: bool = False) -> None:
+def render(page: Page, name: str, *, submission: bool = False, student_id: str = "学号") -> Path:
     source = (HERE / f"{name}.md").read_text(encoding="utf-8")
     title = source.splitlines()[0].removeprefix("# ")
     headings = re.findall(r"^## (.*)$", source, re.M)
@@ -78,9 +79,10 @@ def render(page: Page, name: str, *, submission: bool = False) -> None:
         doc.set_metadata({"title": title, "subject": subject})
         directory = OUT.parent if submission else OUT
         directory.mkdir(parents=True, exist_ok=True)
-        target = directory / f"{name}_学号.pdf"
+        target = directory / f"{name}_{student_id}.pdf"
         target.write_bytes(doc.tobytes(garbage=3, deflate=True))
         print(target, len(doc), "pages")
+        return target
 
 
 if __name__ == "__main__":
@@ -88,6 +90,6 @@ if __name__ == "__main__":
         browser = api.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page()
         page.emulate_media(media="print")
-        for name in ("代码阅读报告", "算法实验报告"):
+        for name in REPORTS:
             render(page, name)
         browser.close()

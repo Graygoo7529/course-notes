@@ -2,7 +2,7 @@
 
 机器学习期末项目，范围限 E0–E2。研究问题是：双向竞争、整体缩放负分数、区分竞争方向和区分信息来源，各自带来什么变化？
 
-- [代码阅读报告](report/代码阅读报告.md) · [算法实验报告（审阅稿）](report/算法实验报告.md) · [逐页讨论、PDF 与附件生成](report/README.md)
+- [代码阅读报告](report/代码阅读报告.md) · [算法实验报告](report/算法实验报告.md) · [生成两份 PDF、共用附件和提交包](report/README.md#本地重排)
 - [预先确定的实验设计](docs/01-整体计划与实验设计.md) · [源码与公式](docs/02-源码阅读与公式对应.md) · [实验记录](docs/03-实验记录与问题分析.md)
 - [论文（ICML 2026）](https://proceedings.mlr.press/v306/lee26w.html) · [官方代码固定版本](https://github.com/geon0325/NT-SSM/tree/da8655ef0b331e5fb2b6e5ceb05756b2f8c8aa05)
 - `configs/upstream.txt` 逐文件锁定官方 Git blob；`configs/protocol.toml` 固定划分名称、参数、种子与候选。原文表 1 的数字只作对照，不是本项目实测。
@@ -40,4 +40,4 @@ uv run python -m scripts.figures
 
 ## 阅读与交付
 
-`src/lightgcn.py` 定义唯一的传播、评分与排序实现，`src/dataset.py` 负责训练图和候选构造。`scripts/` 中的入口分别处理来源核验、数值核验、批量实验和结果汇总。`report/` 放两份报告的素材，`submission/` 仅用于最终本地组装。提交时按 `代码阅读报告_学号.pdf`、`算法实验报告_学号.pdf` 及 `附件/` 组织；两份报告分别不少于 4 页，注明附件入口。第三方代码和数据优先保留原始下载与校验方式，不将未确认分发许可的完整上游副本打包。
+`src/lightgcn.py` 定义传播、评分与排序，`src/dataset.py` 负责训练图和候选构造。两份报告在 `report/` 中独立成文。使用[本地重排命令](report/README.md#本地重排)即可从归档结果导出 `submission/机器学习期末作业_学号.zip`，内含两份正式 PDF 和 `附件/`。不需要重新训练；默认文件名中的“学号”须替换，勿提交整棵 `submission/`（含审阅稿）。附件保留第三方代码和数据的原始下载与校验方式，不含上游副本。

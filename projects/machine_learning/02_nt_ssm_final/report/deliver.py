@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 from report.build import HERE, OUT, REPORTS, render
 from scripts.annotate import NOTES
-from scripts.figures import matched_candidates
+from scripts.figures import confirmation_convergence, matched_candidates
 from scripts.prepare import REVISION, ROOT
 
 
@@ -18,7 +18,7 @@ def attachments() -> list[Path]:
     files = [
         ".python-version", "pyproject.toml", "uv.lock",
         "configs/upstream.txt", "configs/protocol.toml",
-        "report/figures/04-matched.svg",
+        "report/figures/04-matched.svg", "report/figures/07-convergence.svg",
         "src/lightgcn.py", "src/dataset.py", "tests/test_protocol.py", "tests/test_upstream.py",
         "scripts/prepare.py", "scripts/annotate.py", "scripts/e0.py", "scripts/experiment.py",
         "scripts/reference.py", "scripts/replay.py", "scripts/summarize.py", "scripts/figures.py",
@@ -44,19 +44,28 @@ def attachments() -> list[Path]:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--student-id", help="本地生成文件名用的数字学号，省略时保留“学号”占位")
+    parser.add_argument("--student-id", help="本地生成文件名与页脚用的数字学号，省略时保留“学号”占位")
+    parser.add_argument("--name", help="可选写入正式 PDF 页脚与元数据的作者姓名，不改动报告源文件")
+    parser.add_argument("--with-attachments", action="store_true", help="可选导出共用附件目录并一并打包")
     args = parser.parse_args()
     if args.student_id is not None and not (args.student_id.isascii() and args.student_id.isdigit()):
         parser.error("--student-id 仅接受数字")
+    author = args.name.strip() if args.name else None
+    if args.name is not None and not author:
+        parser.error("--name 不能为空白")
     student_id = args.student_id or "学号"
     matched_candidates()
+    confirmation_convergence()
     with sync_playwright() as api:
         browser = api.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page()
         page.emulate_media(media="print")
-        reports = [render(page, name, submission=True, student_id=student_id) for name in REPORTS]
+        reports = [
+            render(page, name, submission=True, student_id=student_id, author=author)
+            for name in REPORTS
+        ]
         browser.close()
-    paths = reports + attachments()
+    paths = reports + (attachments() if args.with_attachments else [])
     target = OUT.parent / f"机器学习期末作业_{student_id}.zip"
     with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:
         for path in paths:

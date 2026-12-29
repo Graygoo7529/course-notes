@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="168" viewBox="0 0 1120 168" font-family="Arial, Microsoft YaHei, sans-serif" fill="#183047">
+  <title>双向 ssm_loss 调用中候选端奇偶层与命令行系数的对应关系</title>
+  <defs>
+    <marker id="arr-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 L2 4Z" fill="#126864"/>
+    </marker>
+    <marker id="arr-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 L2 4Z" fill="#b85423"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="168" rx="4" fill="#f3f6f8"/>
+  <line x1="552" y1="12" x2="552" y2="156" stroke="#c3d1d9" stroke-width="1.5"/>
+
+  <text x="22" y="26" font-size="18.5" font-weight="bold">(a) 正向 U → I：候选端为物品 V（尾字母与来源一致）</text>
+
+  <g fill="white" stroke="#126864" stroke-width="1.6">
+    <rect x="22" y="40" width="156" height="49" rx="5"/>
+    <rect x="22" y="104" width="156" height="49" rx="5"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="100" y="61" font-size="17" font-weight="bold" font-family="Consolas, monospace">alpha_iu</text>
+    <text x="100" y="81" font-size="15" fill="#445767">第 5 参（1.0）</text>
+    <text x="100" y="125" font-size="17" font-weight="bold" font-family="Consolas, monospace">alpha_ii</text>
+    <text x="100" y="145" font-size="15" fill="#445767">第 6 参（0.8）</text>
+  </g>
+
+  <g stroke="#126864" stroke-width="2.2" marker-end="url(#arr-teal)">
+    <line x1="182" y1="64.5" x2="264" y2="64.5"/>
+    <line x1="182" y1="128.5" x2="264" y2="128.5"/>
+  </g>
+  <g text-anchor="middle" font-size="14.5" font-family="Consolas, monospace" fill="#126864">
+    <text x="219" y="57">alpha_u</text>
+    <text x="219" y="121">alpha_i</text>
+  </g>
+
+  <rect x="270" y="40" width="262" height="49" rx="5" fill="#d7ece9" stroke="#126864" stroke-width="1.5"/>
+  <rect x="270" y="104" width="262" height="49" rx="5" fill="#e5edf2" stroke="#4b6b88" stroke-width="1.5"/>
+  <g text-anchor="middle">
+    <text x="401" y="61" font-size="17" font-weight="bold">乘候选奇层 Vₒ（用户来源）</text>
+    <text x="401" y="82" font-size="16" fill="#183047">对应论文 α<tspan font-size="11.5" dy="4">I</tspan><tspan font-size="11.5" dy="-9">(U)</tspan></text>
+    <text x="401" y="125" font-size="17" font-weight="bold">乘候选偶层 Vₑ（物品来源）</text>
+    <text x="401" y="146" font-size="16" fill="#183047">对应论文 α<tspan font-size="11.5" dy="4">I</tspan><tspan font-size="11.5" dy="-9">(I)</tspan></text>
+  </g>
+
+  <text x="574" y="26" font-size="18.5" font-weight="bold">(b) 反向 I → U：候选端为用户 U（奇偶来源反转）</text>
+
+  <g fill="#fff7f2" stroke="#b85423" stroke-width="1.8">
+    <rect x="574" y="40" width="156" height="49" rx="5"/>
+    <rect x="574" y="104" width="156" height="49" rx="5"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="652" y="61" font-size="17" font-weight="bold" font-family="Consolas, monospace" fill="#9e441b">alpha_uu</text>
+    <text x="652" y="81" font-size="15" fill="#445767">第 5 参（1.2）</text>
+    <text x="652" y="125" font-size="17" font-weight="bold" font-family="Consolas, monospace" fill="#9e441b">alpha_ui</text>
+    <text x="652" y="145" font-size="15" fill="#445767">第 6 参（0.8）</text>
+  </g>
+
+  <g stroke="#b85423" stroke-width="2.2" marker-end="url(#arr-amber)">
+    <line x1="734" y1="64.5" x2="818" y2="64.5"/>
+    <line x1="734" y1="128.5" x2="818" y2="128.5"/>
+  </g>
+  <g text-anchor="middle" font-size="14.5" font-family="Consolas, monospace" fill="#9e441b">
+    <text x="772" y="57">alpha_u</text>
+    <text x="772" y="121">alpha_i</text>
+  </g>
+
+  <rect x="824" y="40" width="276" height="49" rx="5" fill="#fbe7dc" stroke="#b85423" stroke-width="1.6"/>
+  <rect x="824" y="104" width="276" height="49" rx="5" fill="#d7ece9" stroke="#126864" stroke-width="1.6"/>
+  <g text-anchor="middle">
+    <text x="962" y="61" font-size="17" font-weight="bold" fill="#7d3211">乘候选奇层 Uₒ（物品来源）</text>
+    <text x="962" y="82" font-size="15.5" fill="#7d3211">实际扮演 α<tspan font-size="11.5" dy="4">U</tspan><tspan font-size="11.5" dy="-9">(I)</tspan><tspan dy="5">（非 α</tspan><tspan font-size="11.5" dy="4">U</tspan><tspan font-size="11.5" dy="-9">(U)</tspan><tspan dy="5">）</tspan></text>
+    <text x="962" y="125" font-size="17" font-weight="bold" fill="#183047">乘候选偶层 Uₑ（用户来源）</text>
+    <text x="962" y="146" font-size="15.5" fill="#183047">实际扮演 α<tspan font-size="11.5" dy="4">U</tspan><tspan font-size="11.5" dy="-9">(U)</tspan><tspan dy="5">（非 α</tspan><tspan font-size="11.5" dy="4">U</tspan><tspan font-size="11.5" dy="-9">(I)</tspan><tspan dy="5">）</tspan></text>
+  </g>
+</svg>

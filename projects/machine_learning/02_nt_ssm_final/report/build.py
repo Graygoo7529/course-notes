@@ -15,7 +15,14 @@ OUT = HERE.parent / "submission" / "审阅稿"
 REPORTS = ("代码阅读报告", "算法实验报告")
 
 
-def render(page: Page, name: str, *, submission: bool = False, student_id: str = "学号") -> Path:
+def render(
+    page: Page,
+    name: str,
+    *,
+    submission: bool = False,
+    student_id: str = "学号",
+    author: str | None = None,
+) -> Path:
     source = (HERE / f"{name}.md").read_text(encoding="utf-8")
     title = source.splitlines()[0].removeprefix("# ")
     headings = re.findall(r"^## (.*)$", source, re.M)
@@ -23,12 +30,22 @@ def render(page: Page, name: str, *, submission: bool = False, student_id: str =
         ["pandoc", "-f", "markdown-implicit_figures+tex_math_dollars", "-t", "html5",
          "--math-method=mathml", "--syntax-highlighting=none", "--wrap=none", "--fail-if-warnings"],
         input=source, encoding="utf-8", capture_output=True, check=True,
-    ).stdout
+    ).stdout.replace(">\u0303</mo>", ">\u02dc</mo>")
     first, *sections = re.split(r"(?=^<h2[ >])", body, flags=re.M)
     if len(sections) != len(headings) or len(headings) < 4:
         raise ValueError(f"{name}: each numbered section must occupy one page, at least four required")
     sections[0] = first + sections[0]
-    footer = "机器学习　｜　课程期末作业" if submission else "审阅稿　｜　姓名、学号待填"
+    if submission:
+        identity = "　".join(
+            part for part in (author, None if student_id == "学号" else student_id) if part
+        )
+        footer = (
+            f"机器学习 · 课程期末作业　｜　{html.escape(identity)}"
+            if identity
+            else "机器学习　｜　课程期末作业"
+        )
+    else:
+        footer = "审阅稿　｜　姓名、学号待填"
     sheets = []
     for i, section in enumerate(sections, 1):
         sheets.append(f"""
@@ -76,7 +93,10 @@ def render(page: Page, name: str, *, submission: bool = False, student_id: str =
             outline.extend([2, sub, i] for sub in re.findall(r"^### (.*)$", section, re.M))
         doc.set_toc(outline)
         subject = f"机器学习 · {name}" + ("" if submission else " · 审阅稿")
-        doc.set_metadata({"title": title, "subject": subject})
+        meta = {"title": title, "subject": subject}
+        if author:
+            meta["author"] = author
+        doc.set_metadata(meta)
         directory = OUT.parent if submission else OUT
         directory.mkdir(parents=True, exist_ok=True)
         target = directory / f"{name}_{student_id}.pdf"

@@ -4,6 +4,7 @@
 
 以 Hacker News 2025—2026 年的讨论为主，研究发言者如何评价 AI 编程的效率、界定人的核验责任，以及认知债等关切如何随时间和对话变化。
 
+- **写论文先读**：[论文主线与核心洞察](docs/06-论文主线与核心洞察.md) · [末期补样、参与结构与对话检验](docs/07-补样与参与结构及对话检验.md)
 - **当前研究计划**：[研究问题、分析设计与 60 串预研清单](docs/02-研究计划.md)
 - **定库结果**：[三尺度实验与试读发现](docs/03-样本定库与三尺度实验.md) · [样本清单](docs/样本清单.csv)
 - **语义实验**：[三尺度实测、模型核验与论文取舍](docs/05-语义判读与三尺度结果.md) · 本地总图 `outputs/semantic/overview.svg`
@@ -58,6 +59,22 @@ uv run python -m ai_coding_control.figure
 
 `outputs/semantic/tables/` 中 `authority.csv`、`speed_check.csv` 为提效与授权对照，`periods.csv`、`cohort.csv` 为跨期与同号对照，`responses.csv`、`contrasts.csv` 为返回率及条件补充率，`audit.csv` 为留出样本的一致性。`coded.parquet` 按评论 ID、`dialogues.parquet` 按乙回复 ID 回查。数据、缓存和图表均不提交 Git。
 
+### 补充实验
+
+先完成原 60 串实验。补样使用独立的 `data/agent_supplement.sqlite` 和 `outputs/supplement/`，不改变主样本。已有补样缓存时按下列命令离线重放；只有抓取缺失的公开数据时给 `prepare` 追加 `--online`，只有批准付费补判时才给 `comment`、`evidence` 或 `reserve` 追加 `--online`。`comment` 和 `evidence` 仅处理新增 48 串；`reserve` 对原样本 91 组往返另做双句取证。
+
+```powershell
+uv run python -m ai_coding_control.supplement prepare
+uv run python -m ai_coding_control.supplement comment
+uv run python -m ai_coding_control.supplement evidence
+uv run python -m ai_coding_control.supplement reserve
+uv run python -m ai_coding_control.participation
+uv run python -m ai_coding_control.dialogue
+uv run python -m ai_coding_control.supplement_figure
+```
+
+`participation` 使用末期 53 个智能体候选串检验场景和参与选择。`dialogue` 只用原 60 串，单独运行即可复算提效首评追踪与配对排序。最后一条合并绘图，输出 `outputs/supplement/overview.svg` 和 `overview.png`。
+
 ## 目录约定
 
 ```text
@@ -68,6 +85,9 @@ uv run python -m ai_coding_control.figure
 │   ├── 03-样本定库与三尺度实验.md    # 数据口径、结构与术语实测
 │   ├── 04-盲核手册.md              # 评论与往返对话的判据
 │   ├── 05-语义判读与三尺度结果.md    # 模型判读、核验与实证结果
+│   ├── 06-论文主线与核心洞察.md      # 正文逻辑、证据与课程联系
+│   ├── 07-补样与参与结构及对话检验.md # 补充方法与实测
+│   ├── 末期智能体标题分组.csv        # 末期 53 串的标题分组
 │   └── 样本清单.csv                 # 编号、时期、标题组与候选串数
 ├── src/
 │   └── ai_coding_control/          # 采集、语义判读、核验、统计与绘图

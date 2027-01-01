@@ -115,6 +115,12 @@ def blind(items: list[Item]) -> list[Item]:
     return selected
 
 
+def check_evidence(gate: list[Row]) -> None:
+    if ({r["key"] for r in gate if r["C"]} != {1} or {r["key"] for r in gate if r["P"]} != {1}
+            or {r["key"] for r in gate if r["T"]} != {4}):
+        raise ValueError("Failed evidence controls")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("gate", "blind", "all", "evidence", "speed"))
@@ -133,9 +139,7 @@ def main() -> None:
                 raise ValueError("Failed productivity check")
         elif args.stage == "evidence":
             gate, usage = run(client, retask(controls(), "evidence"), model, args.workers, args.size)
-            if ({r["key"] for r in gate if r["C"]} != {1} or {r["key"] for r in gate if r["P"]} != {1}
-                    or {r["key"] for r in gate if r["T"]} != {4}):
-                raise ValueError("Failed evidence controls")
+            check_evidence(gate)
         else:
             gate, usage = run(client, controls(), model, args.workers, args.size)
             check_controls(gate)

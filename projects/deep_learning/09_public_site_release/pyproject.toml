@@ -1,0 +1,31 @@
+[project]
+name = "portrait-public-site-release"
+version = "0.1.0"
+description = "纸上｜面向个人站点的公开版论文编排、NASA 公有领域图组重绘与自包含包制作"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2,<3",
+    "pillow>=11,<13",
+    "resvg-py>=0.2,<1",
+]
+
+[dependency-groups]
+dev = ["ty"]
+
+[tool.ty.environment]
+extra-paths = [
+    "../05_final_face_sketch_synthesis/src",
+    "../06_controllable_portrait_studio/src",
+    "../06_controllable_portrait_studio/scripts",
+]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = [
+    "cv2",
+    "torch",
+    "torch.**",
+    "torchvision",
+    "torchvision.**",
+    "diffusers",
+    "diffusers.**",
+]

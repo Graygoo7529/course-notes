@@ -25,6 +25,7 @@
 | [03_nepal_mudslide_factcheck](opinion_analysis/03_nepal_mudslide_factcheck/README.md) | 第 10 讲（谣言传播） | 2026 年中尼边境泥石流灾害事实核查与信息真空双模网络实证 | [事实核查与舆论演化报告](opinion_analysis/03_nepal_mudslide_factcheck/report/事实核查与舆论演化报告.md) |
 | [04_social_bot_coordination](opinion_analysis/04_social_bot_coordination/README.md) | 第 11 讲（网络水军和识别） | 以跨日同文共发与单号批量重发筛选六个优先复核账号 | [实验说明与本地交付方式](opinion_analysis/04_social_bot_coordination/README.md#复现课程报告) |
 | [05_midterm_coordinated_anomaly](opinion_analysis/05_midterm_coordinated_anomaly/README.md) | 期中研究论文 | 11 万条视频号全样本多尺度异常传播检测与 BiCM 零模型多层协同网络分析 | [论文目标与总体设计](opinion_analysis/05_midterm_coordinated_anomaly/docs/01-论文目标与总体环节设计.md) · [README](opinion_analysis/05_midterm_coordinated_anomaly/README.md) |
+| [06_final_ai_coding_control](opinion_analysis/06_final_ai_coding_control/README.md) | 期末研究论文 | AI 编程与智能体浪潮下的技术社区话语框架演进、有符号网络与内外动因实证 | [研究计划与核心思路](opinion_analysis/06_final_ai_coding_control/docs/01-研究计划与核心思路.md) · [README](opinion_analysis/06_final_ai_coding_control/README.md) |
 
 ## 机器学习（`machine_learning/`）
 

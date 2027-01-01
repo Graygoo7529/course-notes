@@ -1,4 +1,4 @@
-"""使用 NASA 公有领域肖像 (Eileen M. Collins, S99-00858) 与冻结模型重排公开版全部图版。
+"""使用 NASA 发布的肖像 (Eileen M. Collins, S99-00858) 与冻结模型重排公开版全部图版。
 
 严格约束：
 - 不读取任何 CUHK / FS2K 真人受试者图像或画师原稿图像；
@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import csv
-from dataclasses import replace
+from dataclasses import asdict, replace
 from functools import cache
 from hashlib import file_digest, sha256
 from io import BytesIO
@@ -55,8 +55,7 @@ from portrait_studio.assets import Canvas
 from portrait_studio.capture import capture
 from portrait_studio.commands import Request, compile_request
 from portrait_studio.drawing import Stroke, render as render_strokes, scale_width
-from portrait_studio.finish import design as finish_design, paint_finish
-from portrait_studio.hairstyle import HairIntent, Landmarks, draw_guide, parse_hair, propose as propose_sidehair, resolve_hair
+from portrait_studio.hairstyle import Proposal, draw_guide, parse_hair, propose as propose_sidehair, resolve_hair
 from portrait_studio.paint import Painter
 from portrait_studio.parsing import layer_masks, parse as parse_face
 from portrait_studio.planning import Layer
@@ -64,6 +63,8 @@ from portrait_studio.stroke_data import strokes as decode_strokes
 from portrait_studio.studio import Studio
 from portrait_studio.structure import StructureNet, fields as decode_fields
 
+from check_glaze import compare_edge
+from check_shapes import rebuild as rebuild_sidehair
 from evaluate_shapes import STRENGTH as INPAINT_STRENGTH, composite as composite_inpaint
 from evaluate_sidehair import PROMPT as SIDEHAIR_PROMPT
 from prepare_structure import features as structure_features
@@ -87,9 +88,9 @@ def font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype("msyh.ttc", size)
 
 
-def save_webp(image: Image.Image, target: Path, quality: int = 90) -> dict:
+def save_webp(image: Image.Image, target: Path, quality: int = 90, *, lossless: bool = False) -> dict:
     target.parent.mkdir(parents=True, exist_ok=True)
-    image.save(target, "WEBP", quality=quality, method=6)
+    image.save(target, "WEBP", quality=quality, method=6, lossless=lossless)
     size = target.stat().st_size
     if size > 2 * 1024 * 1024:
         raise ValueError(f"单图超过站点 2 MiB 限制：{target.name} ({size} bytes)")
@@ -104,6 +105,7 @@ def grid(
     second_labels: list[str] | None = None,
     row_labels: list[str] | None = None,
     subtitles: list[str] | None = None,
+    lossless: bool = False,
 ) -> dict:
     w, h = rows[0][0].size
     gap = 8
@@ -141,7 +143,36 @@ def grid(
         for i, im in enumerate(row):
             canvas.paste(im.convert("RGB"), (margin + gap + i * (w + gap), y))
         y += h + gap
-    return save_webp(canvas, target)
+    return save_webp(canvas, target, lossless=lossless)
+
+
+def draw_glaze_taper(target: Path, pencil: Canvas, proposal: Proposal, wave: Image.Image, labels: np.ndarray) -> dict:
+    """图 20 复用侧发实验的建层和内缘对照，不把原发区重新并入侧发选区。"""
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        work = folder / "sidehair"
+        result = rebuild_sidehair(
+            work, replace(pencil, lock=proposal.lock), wave, proposal.mask, labels,
+            proposal.wave, {"sidehair": asdict(proposal.anchors)},
+        )
+        if "rejected" in result:
+            raise ValueError(f"图 20 侧发建层失败：{result['rejected']}")
+        studio = Studio(work)
+        distance = proposal.anchors.side_distance(wave.width)
+        writable = studio.canvas.hair & ~studio.canvas.lock
+        if (writable & (~proposal.mask | proposal.lock | (distance < 0))).any():
+            raise ValueError("图 20 可写区侵入中央保留带或超出侧发提案")
+
+        # 与验证集相同：在叠笔前比较，逐像素核对选区外和距内界至少半个眼距处。
+        checks = compare_edge(studio, folder)
+        panels = []
+        for name in ("base", "standard", "tapered"):
+            with Image.open(folder / f"{name}.png") as image:
+                panels.append(image.crop((0, 0, wave.width, 198)))
+        if not np.any(np.asarray(panels[1]) != np.asarray(panels[2])):
+            raise ValueError("图 20 裁剪窗口内没有可见的收色差异")
+        record = grid(target, ["侧发素描", "常规罩染", "内缘收色"], [panels], lossless=True)
+        return {**record, "edge_check": checks}
 
 
 def draw_curves(root: Path, target: Path) -> dict:
@@ -326,7 +357,7 @@ def inpaint_unfiltered(inpaint_pipe, initial: np.ndarray, mask: np.ndarray, prom
 @torch.inference_mode()
 def main() -> None:
     if digest_file(NASA_PHOTO) != NASA_SHA256:
-        raise ValueError("NASA 公有领域肖像 SHA-256 校验失败")
+        raise ValueError("NASA 演示肖像 SHA-256 校验失败")
     if not DEMO_VIDEO.is_file():
         raise FileNotFoundError(f"缺少已裁切无音轨录屏：{DEMO_VIDEO}")
 
@@ -569,7 +600,7 @@ def main() -> None:
             "medium": recipe.prompt,
             "style": req.style,
             "seed": used_seed,
-            "usage": "public site demonstration (NASA public domain source)",
+            "usage": "non-commercial research demonstration (NASA S99-00858)",
         }
         canvas_obj = Canvas(np.array(gen_im), hair, lock, source_meta, background, None)
         st_dir = work_tmp / f"studio-{style_key}"
@@ -852,25 +883,16 @@ def main() -> None:
 
     assert wave_side_rgb is not None
     wave_pil = Image.fromarray(wave_side_rgb)
-    direct_w = parse_face(painter.parser, wave_pil)
-    mixed_w = parse_face(painter.parser, Image.blend(prepared.photo, wave_pil, 0.50))
-    hair_w, lock_w, _, _ = layer_masks(wave_pil, prepared.labels, direct_w, mixed_w)
-    # 合并原可写发区与新增波浪侧发暗部
-    writable_wave_hair = (hair_w | (proposal.mask & (np.asarray(wave_pil.convert("L")) < 175))) & ~lock_w
-    glaze_rec = finish_design("glaze", 2, "pencil")
-    std_glaze = paint_finish(wave_side_rgb, writable_wave_hair, glaze_rec)
-    tap_glaze = paint_finish(wave_side_rgb, writable_wave_hair, glaze_rec, sidehair=proposal.anchors)
     manifest_records.append(
-        grid(
-            assets / "fig-20-glaze-taper.webp",
-            ["侧发素描", "常规罩染", "内缘收色"],
-            [[Image.fromarray(arr).crop((0, 0, 384, 198)) for arr in (wave_side_rgb, std_glaze, tap_glaze)]],
+        draw_glaze_taper(
+            assets / "fig-20-glaze-taper.webp", pencil_canvas, proposal, wave_pil,
+            parse_face(painter.parser, wave_pil),
         )
     )
 
     total_bytes = sum(r["bytes"] for r in manifest_records)
     summary = {
-        "source_portrait": "Commander Eileen M. Collins (Robert Markowitz / NASA, S99-00858 / GPN-2000-001177, Public Domain)",
+        "source_portrait": "Commander Eileen M. Collins (Robert Markowitz / NASA, S99-00858 / GPN-2000-001177)",
         "source_portrait_sha256": NASA_SHA256,
         "cuhk_images_read": 0,
         "asset_count": len(manifest_records),

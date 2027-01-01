@@ -120,6 +120,12 @@ def build_and_audit() -> dict:
     fig_meta = json.loads(MANIFEST_JSON.read_bytes())
     if fig_meta.get("cuhk_images_read") != 0:
         raise ValueError("图版生成记录未通过零 CUHK 图像读取检查")
+    generated = {item["file"]: item for item in fig_meta["assets"]}
+    if {name: item["sha256"] for name, item in generated.items()} != {s["name"]: s["sha256"] for s in specs}:
+        raise ValueError("打包媒体与图版生成记录不一致，请核对 local/bundle/assets/")
+    edge = generated["fig-20-glaze-taper.webp"].get("edge_check")
+    if not edge or edge["outer_changed"] != 0 or not edge["tapered_mae"] < edge["standard_mae"]:
+        raise ValueError("图 20 缺少有效的内缘收色对照，请重新运行 render_public_figures.py")
 
     report = {
         "slug": slug,

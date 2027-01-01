@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>提速与放权 · 人工盲核</title>
+<style>
+  :root {color-scheme: light dark; --accent:light-dark(#006e68,#65dace); --rule:light-dark(#cbd6d5,#495252)}
+  body {margin:auto; max-width:1180px; padding:20px; font:15px/1.6 system-ui,sans-serif}
+  nav,footer {display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 0}
+  nav {border-bottom:1px solid var(--rule)}
+  strong {margin-right:auto; color:var(--accent)}
+  main {display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start}
+  article {white-space:pre-wrap; overflow-wrap:anywhere; font:16px/1.65 Georgia,serif}
+  h2 {font-size:15px; color:var(--accent); margin:20px 0 6px}
+  small {display:block; opacity:.8}
+  button,select,textarea {font:inherit; padding:6px; background:Canvas; border:1px solid var(--rule); border-radius:5px}
+  button {cursor:pointer; padding:6px 12px}
+  textarea {display:block; width:100%; box-sizing:border-box; min-height:70px}
+  label {display:inline-block; margin:4px 5px 4px 0}
+  label:has(input:checked) {color:var(--accent)}
+  input {accent-color:var(--accent)}
+  .row {padding:6px 0; border-bottom:1px solid var(--rule)}
+  .row label:has(select) {display:flex; justify-content:space-between; align-items:center; gap:8px}
+  #next {background:var(--accent); color:Canvas}
+  @media (max-width:800px) { main {grid-template-columns:1fr;gap:0} }
+</style>
+<body>
+<nav>
+  <strong>提速与放权 · 独立盲核</strong>
+  <span id="progress"></span><button id="save">导出进度</button>
+  <button id="load">载入进度</button><input hidden type="file" id="file" accept=".json">
+</nav>
+<small id="status" role="status"></small>
+<main>
+  <section><h2 id="left"></h2><article id="a"></article><h2 id="right"></h2><article id="b"></article></section>
+  <section>
+    <h2 id="heading"></h2><small id="hint"></small>
+    <form id="form"></form>
+    <footer><button id="prev">上一题</button><select id="jump" aria-label="题号"></select>
+      <button id="next">下一题</button><button id="empty">下一个未完成</button></footer>
+  </section>
+</main>
+<script>
+const tasks = __TASKS__;
+const version = "__VERSION__";
+const sections = {
+  comment: {
+    title:"评论 · 只判断目标发言", left:"上下文（直接父评）", right:"目标发言",
+    hint:"引文不是本人主张。未提及不等于否定。审查耗时、错误和理解缺口分别判断。多种场景的立场相反时选混合。",
+    fields:[
+      ["relevant","相关性","相关","离题","不足以判断"],
+      ["efficiency","编程提效","认可","条件性或有得有失","质疑或否定","未表态"],
+      ["authority","授权边界","独立完成并放行","保留人工核验或接管","限制委托范围","跨情境混合","未表态"],
+      ["context","场景","原型或一次性","生产或持续维护","对照多种场景","未说明"],
+      ["method","工作方式","补全或局部辅助","智能体迭代","委托全流程","混合","未说明"],
+      ["gap","人对系统的理解缺口","个人","团队共同理解","主体不明","无明确缺口"],
+      ["attribution","AI 对理解缺口","加剧","缓解","既有问题","条件混合","未归因"]
+    ],
+    flags:["即时产出","验收或质量","明确可运行或通过测试","可用与不理解指向同一系统","代码结构妨碍后续修改","意图或约束记录缺失","人工审查负担","长期维护","责任或接管","提出治理办法"]
+  },
+  reply: {
+    title:"回应 · 只判断乙对甲的态度", left:"甲的发言", right:"乙的直接回复",
+    hint:"分清反驳的是哪一项判断。只纠正名称、无关闲聊和不涉及编程的争论不入组。",
+    fields:[
+      ["relevant","甲有明确主张且乙回应","同一编程命题","不符合","不足以判断"],
+      ["stance","乙的态度","赞同或支持","质疑或反驳","澄清或追问","混合或不明"]
+    ],flags:["效能","质量或验收","审查成本","理解或维护","授权或接管","引入甲未说的尺度"]
+  },
+  change: {
+    title:"再答 · 只比较同一账号的两次表达", left:"甲的首次发言", right:"甲的再次发言",
+    hint:"判断是否补入会改变适用范围或判断标准的新信息。举例、重复、纠错或仅引用别人不算。允许新增条件与改口同时出现。",
+    fields:[
+      ["relevant","能否比较","同一编程命题","换对象或离题","不足以判断"],
+      ["added","新增实质条件","有","无","无法区分"],
+      ["revision","原判断变化","维持","明确修正","原先未表态或不明"]
+    ],flags:["任务或场景","时间尺度","核算分母或成本","理解或验收要求","授权范围","只补充实例或名称"]
+  }
+};
+const $ = id => document.getElementById(id);
+const storageKey = "hn-review-"+version;
+let answers = {}, index = 0;
+function notify(text) { $("status").textContent=text; }
+function restore(data) {
+  if (data.version!==version || !data.answers || typeof data.answers!=="object") throw Error("不属于本批样本");
+  answers=data.answers;
+  index=tasks[data.index] ? data.index : 0;
+}
+try {
+  const saved=localStorage.getItem(storageKey);
+  if(saved) restore(JSON.parse(saved));
+  notify("仅本地暂存，请定期导出 JSON 备份。120 条评论，60 组往返分两次打乱呈现。");
+} catch { notify("浏览器未能恢复本地暂存，请手动导出进度。"); }
+const state=()=>JSON.stringify({version, index, answers});
+function persist() {
+  try {localStorage.setItem(storageKey,state())}
+  catch {notify("本地暂存不可用，关闭页面前务必导出进度。")}
+}
+function done(t) {
+  const a=answers[t.qid];
+  if(!a?.relevant) return false;
+  if(!["相关","同一编程命题"].includes(a.relevant)) return true;
+  return sections[t.kind].fields.every(([name])=>a[name]) && !!a.note?.trim();
+}
+function relevance() {
+  const form=$("form"), eligible=["相关","同一编程命题"].includes(form.elements.relevant.value);
+  for(const el of form.elements) {
+    if(el.name!=="relevant" && el.name!=="note") el.disabled=!eligible;
+  }
+}
+function progress() {
+  $("progress").textContent=`完成 ${tasks.filter(done).length} / ${tasks.length}`;
+  tasks.forEach((t,i)=>$("jump").options[i].text=(done(t)?"✓ ":"· ")+t.qid);
+}
+function show(i) {
+  index=i;
+  const task=tasks[i], section=sections[task.kind], a=answers[task.qid]||{};
+  $("jump").selectedIndex=i;
+  $("prev").disabled=i===0; $("next").disabled=i===tasks.length-1;
+  $("heading").textContent=section.title; $("hint").textContent=section.hint;
+  $("left").textContent=task.left?section.left:"没有可读父评"; $("a").textContent=task.left;
+  $("right").textContent=section.right; $("b").textContent=task.right;
+  const form=$("form"); form.replaceChildren();
+  for(const [name,text,...labels] of section.fields) {
+    const box=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
+    box.className="row"; label.textContent=text; select.name=name; select.add(new Option("请选择",""));
+    for(const value of labels) select.add(new Option(value,value));
+    select.value=a[name]||"";label.append(select);box.append(label);form.append(box);
+  }
+  const title=document.createElement("h2");title.textContent="明确证据（多选，没有则留空）";form.append(title);
+  for(const text of section.flags) {
+    const label=document.createElement("label"),input=document.createElement("input");
+    input.type="checkbox"; input.value=text; input.name="flags";input.checked=a.flags?.includes(text)||false;
+    label.append(input,text);form.append(label);
+  }
+  const note=document.createElement("textarea"); note.name="note"; note.value=a.note||"";
+  note.placeholder="相关题请摘录简短证据或说明判断依据；不相关只需答第一项。";form.append(note);
+  relevance();progress();window.scrollTo(0,0);
+}
+$("form").oninput=()=>{
+  relevance();
+  const form=new FormData($("form"));
+  const row=Object.fromEntries(form);
+  row.flags=form.getAll("flags");
+  answers[tasks[index].qid]=["相关","同一编程命题"].includes(row.relevant)?row:{relevant:row.relevant,note:row.note};
+  persist();progress();
+};
+tasks.forEach((t,i)=>$("jump").add(new Option(t.qid,i)));
+$("jump").onchange=e=>show(Number(e.target.value));
+$("next").onclick=()=>show(index+1);
+$("prev").onclick=()=>show(index-1);
+$("empty").onclick=()=>{
+  for(let n=1;n<=tasks.length;n++){
+    const i=(index+n)%tasks.length;
+    if(!done(tasks[i])){show(i);return}
+  }
+  notify("已完成，请导出 JSON。");
+};
+$("save").onclick=()=>{
+  const url=URL.createObjectURL(new Blob([state()],{type:"application/json"}));
+  const a=document.createElement("a");a.download=`hn-review-${version}.json`;a.href=url;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  const file=e.target.files[0]; if(!file)return;
+  try {
+    const data=JSON.parse(await file.text());
+    if(Object.keys(answers).length && !confirm("用文件中的答案覆盖当前进度？"))return;
+    restore(data);show(index);persist();notify("已载入同一批次的进度。");
+  } catch {notify("文件无法读取或批次不一致。")}
+  finally {e.target.value=""}
+};
+show(index);
+</script>
+</body></html>
